@@ -83,7 +83,12 @@ test.describe('public pages: home, board', () => {
     const cta = home.sections.find((s) => s.sectionKey === 'cta');
     if (cta?.heading) await expect(main.getByText(cta.heading)).toHaveCount(0);
     await expect(main.locator('a[href$="/apply"], a[href$="/scholarships"]')).toHaveCount(0);
-    await expect(main.getByText('طلب منحة')).toHaveCount(0);
+    // Button labels are CMS content: safeer_api's migration 021 repoints the hero button at /contact but
+    // keeps its label («قدّم طلب منحة») for an editor to change, so the text itself may still show. What
+    // the code guarantees is that no button leads to a retired scholarship page, whatever its label.
+    for (const link of await main.getByRole('link', { name: /طلب منحة/ }).all()) {
+      await expect(link).not.toHaveAttribute('href', /\/(apply|scholarships)(\/|$)/);
+    }
     const hero = main.locator('section').first();
     if (home.sections.find((s) => s.sectionKey === 'hero')?.imageAsset) {
       await expect(hero.locator('img[src*="/files/"]')).toHaveAttribute('alt', /.+/);
