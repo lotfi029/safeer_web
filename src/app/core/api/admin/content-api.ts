@@ -39,6 +39,17 @@ export interface MediaAsset {
   updatedAt: string;
 }
 
+/** 027: a PDF attached to a news post (raw bilingual titles, as the admin API returns it). */
+export interface PostAttachmentRow {
+  id: Id;
+  postId: Id;
+  assetId: Id;
+  titleAr: string;
+  titleEn: string | null;
+  sortOrder: number;
+  asset: MediaAsset;
+}
+
 export interface AssetUsage {
   entity: 'page_sections' | 'board_members' | 'posts' | 'partners' | 'documents' | string;
   id: Id;
@@ -133,6 +144,47 @@ export class ContentApi {
     return this.http.get<{ token: string; expiresInSeconds: number }>(`${A}/preview-token`, {
       params: queryParams({ collection: 'posts', id: postId }),
     });
+  }
+
+  // ---------- news attachments (027) ----------
+
+  newsAttachments(postId: Id): Observable<PostAttachmentRow[]> {
+    return this.http.get<PostAttachmentRow[]>(`${A}/news/${enc(postId)}/attachments`);
+  }
+
+  /** Multipart `file` (a PDF) + `titleAr`/`titleEn`; never reaches the media library. */
+  addNewsAttachment(
+    postId: Id,
+    file: File,
+    titleAr: string,
+    titleEn: string | null,
+  ): Observable<PostAttachmentRow> {
+    const form = new FormData();
+    form.append('titleAr', titleAr);
+    if (titleEn) form.append('titleEn', titleEn);
+    form.append('file', file, file.name);
+    return this.http.post<PostAttachmentRow>(`${A}/news/${enc(postId)}/attachments`, form);
+  }
+
+  updateNewsAttachment(
+    postId: Id,
+    id: Id,
+    body: { titleAr?: string; titleEn?: string | null },
+  ): Observable<PostAttachmentRow> {
+    return this.http.patch<PostAttachmentRow>(
+      `${A}/news/${enc(postId)}/attachments/${enc(id)}`,
+      body,
+    );
+  }
+
+  reorderNewsAttachments(postId: Id, ids: Id[]): Observable<PostAttachmentRow[]> {
+    return this.http.post<PostAttachmentRow[]>(`${A}/news/${enc(postId)}/attachments/reorder`, {
+      ids,
+    });
+  }
+
+  deleteNewsAttachment(postId: Id, id: Id): Observable<{ deleted: true }> {
+    return this.http.delete<{ deleted: true }>(`${A}/news/${enc(postId)}/attachments/${enc(id)}`);
   }
 
   // ---------- media ----------

@@ -38,7 +38,11 @@ async function readBody(req, url) {
       duplex: 'half',
     }).formData();
     const file = form.get('file');
+    // Text parts (e.g. a news attachment's titleAr/titleEn) pass through as plain fields.
+    const fields = {};
+    for (const [k, v] of form.entries()) if (typeof v === 'string') fields[k] = v;
     return {
+      ...fields,
       docType: form.get('docType'),
       file:
         file && typeof file === 'object'

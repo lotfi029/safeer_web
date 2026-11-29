@@ -298,6 +298,9 @@ export interface NewsCategory {
   sortOrder: number;
 }
 
+/** 027: how the article frames the cover — feed cards stay 16:9. */
+export type CoverShape = 'landscape' | 'square' | 'portrait';
+
 export interface PostSummary {
   id: Id;
   slug: string;
@@ -306,7 +309,16 @@ export interface PostSummary {
   publishedOn: string | null;
   isFeatured: boolean;
   coverAsset: Asset | null;
+  /** Older API builds don't send it; treat a missing value as `landscape`. */
+  coverShape?: CoverShape;
   category: NewsCategory | null;
+}
+
+/** 027: a PDF attached to a post (title collapsed per locale). */
+export interface PostAttachment {
+  id: Id;
+  title: string;
+  asset: Asset;
 }
 
 export interface PostDetail extends PostSummary {
@@ -314,6 +326,8 @@ export interface PostDetail extends PostSummary {
   body: string | null;
   readMinutes: number;
   related: PostSummary[];
+  /** 027: the post's PDFs, in the editor's order. */
+  attachments?: PostAttachment[];
   /**
    * C41: only with a valid `?preview=` token — `preview=<token>&post=<id>`. Append it to this post's
    * `/files/…` URLs so an unpublished cover loads without a session.

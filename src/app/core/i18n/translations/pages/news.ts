@@ -2,6 +2,7 @@
 export const ar = {
   image: 'صورة الخبر',
   coverImage: 'صورة الخبر الرئيسية',
+  files: 'الملفات المرفقة',
   readArticle: 'اقرأ الخبر',
   readFull: 'اقرأ الخبر كاملاً',
   featured: 'مميّز',
@@ -59,6 +60,7 @@ export const ar = {
 export const en: typeof ar = {
   image: 'News photo',
   coverImage: 'Main news photo',
+  files: 'Attached files',
   readArticle: 'Read the story',
   readFull: 'Read the full story',
   featured: 'Featured',

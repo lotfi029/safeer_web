@@ -298,6 +298,12 @@ The server modules live in `src/server/*.ts`, each with a `.test.ts`. Deployment
 - CSP: `img-src` adds `https://i.ytimg.com`; `frame-src` keeps `https://www.youtube-nocookie.com`. The hard-coded `HERO_MEDIA` constant and the MP4 option are gone.
 - Mock API: `PATCH admin/page-sections` validates `videoUrl` like the API, and `GET /home` takes each section's `videoUrl` from the admin table.
 
+### News cover shape and PDF attachments (safeer_api 027)
+- **Cover shape** (`coverShape`: landscape 16:9 default, square 1:1, portrait 4:5) is a select in the news editor. The article frames the cover in that shape (`features/public/news/cover-shape.ts`); square and portrait are centred and capped at 560/480 px. Cards on the feed, the home page and in related news stay 16:9.
+- **Attachments**: the news editor has an «الملفات المرفقة» panel (`features/admin/content/news/news-attachments.ts`), shown once the story is saved. It adds a PDF (≤ 10 MB, checked in the browser too) with an Arabic title (required) and an English one, renames, moves up/down and deletes (`news.delete`). The files go to `admin/news/:id/attachments`, not the media library, and the API keeps them out of it. The article lists them under «الملفات المرفقة» with a download link to `/files/:publicId` (plus the preview query in a preview).
+- Mock API: attachment routes (`mocks/admin-content.mjs`), the media list hides attachment files, and `GET news/:slug` also serves stories created in the dashboard, with their `coverShape` and `attachments`. Both mock readers pass multipart text fields through.
+- e2e: `admin-content.spec.ts` «news: cover shape and PDF attachments» runs on both backends.
+
 ## 2. UI kit inventory
 
 Everything is in `src/app/shared/ui/`. Each component is standalone and OnPush, works in RTL/LTR and light/dark, and is demoed at `/:lang/_kit` (dev and e2e builds only). The Anchor column is the section id on that page.
