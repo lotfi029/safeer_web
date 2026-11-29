@@ -47,6 +47,19 @@ export function appPathForApiUrl(
 }
 
 /**
+ * Pages of the retired scholarship feature (they 301 to /contact). CMS buttons that still point at
+ * them ("تسجيل طلب منحة", "تفاصيل برنامج المنح") are hidden rather than sent to the contact page.
+ */
+export const RETIRED_PATHS: readonly string[] = ['/apply', '/scholarships'];
+
+export function isRetiredPath(url: string | null | undefined): boolean {
+  const target = appPathForApiUrl(url);
+  if (!target || !('internal' in target)) return false;
+  const path = target.internal.split(/[?#]/)[0].replace(/\/+$/, '') || '/';
+  return RETIRED_PATHS.some((p) => path === p || path.startsWith(`${p}/`));
+}
+
+/**
  * W5: short header-bar labels (the prototype's `NAV`). The API nav carries the full page titles
  * (e.g. a long page title), which overflow the header;
  * the drawer keeps those. A slug missing here falls back to the API title.

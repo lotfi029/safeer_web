@@ -62,7 +62,12 @@ test.describe('public pages: home, board', () => {
     request,
   }) => {
     const home = (await (await request.get('/api/v1/home?lang=ar')).json()) as {
-      sections: { sectionKey: string; label: string | null; imageAsset: unknown }[];
+      sections: {
+        sectionKey: string;
+        label: string | null;
+        heading: string | null;
+        imageAsset: unknown;
+      }[];
     };
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -72,10 +77,13 @@ test.describe('public pages: home, board', () => {
     await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
     await page.waitForLoadState('networkidle');
     const main = page.locator('main');
-    for (const key of ['hero', 'cta']) {
-      const label = home.sections.find((s) => s.sectionKey === key)?.label;
-      if (label) await expect(main.getByText(label, { exact: true })).toHaveCount(0);
-    }
+    const heroLabel = home.sections.find((s) => s.sectionKey === 'hero')?.label;
+    if (heroLabel) await expect(main.getByText(heroLabel, { exact: true })).toHaveCount(0);
+    // The registration CTA band and every link to the retired scholarship pages are gone.
+    const cta = home.sections.find((s) => s.sectionKey === 'cta');
+    if (cta?.heading) await expect(main.getByText(cta.heading)).toHaveCount(0);
+    await expect(main.locator('a[href$="/apply"], a[href$="/scholarships"]')).toHaveCount(0);
+    await expect(main.getByText('طلب منحة')).toHaveCount(0);
     const hero = main.locator('section').first();
     if (home.sections.find((s) => s.sectionKey === 'hero')?.imageAsset) {
       await expect(hero.locator('img[src*="/files/"]')).toHaveAttribute('alt', /.+/);

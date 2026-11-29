@@ -21,9 +21,11 @@ describe('CSP (R1)', () => {
     expect(csp).toContain("style-src-attr 'unsafe-inline'");
   });
 
-  it('frames only the two map hosts the API accepts for mapEmbedUrl (A12)', () => {
+  it('frames only the map hosts the API accepts for mapEmbedUrl (A12) and youtube-nocookie', () => {
     const frameSrc = csp.split('; ').find((d) => d.startsWith('frame-src '));
-    expect(frameSrc).toBe('frame-src https://www.google.com https://www.openstreetmap.org');
+    expect(frameSrc).toBe(
+      'frame-src https://www.google.com https://www.openstreetmap.org https://www.youtube-nocookie.com',
+    );
   });
 
   it('locks down framing of this site, objects, base and forms', () => {

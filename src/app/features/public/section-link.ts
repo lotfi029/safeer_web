@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { LocaleService } from '../../core/i18n/locale.service';
-import { appPathForApiUrl } from '../../core/site/nav-routes';
+import { appPathForApiUrl, isRetiredPath } from '../../core/site/nav-routes';
 import { Button, type ButtonVariant } from '../../shared/ui/button/button';
 import { Icon } from '../../shared/ui/icon/icon';
 
@@ -12,11 +12,15 @@ export interface SectionTarget {
 
 /**
  * Resolves an API button URL (locale-agnostic `/contact` after B9, legacy `#/x`, or external https)
- * to a target; internal paths get the current `/:lang` prefix. Unsafe URLs resolve to null.
+ * to a target; internal paths get the current `/:lang` prefix. Unsafe URLs and the retired
+ * scholarship pages (`isRetiredPath`) resolve to null, so their buttons don't render.
  */
 export function useSectionLink(): (url: string | null | undefined) => SectionTarget | null {
   const locale = inject(LocaleService);
   return (url) => {
+    if (isRetiredPath(url)) {
+      return null;
+    }
     const target = appPathForApiUrl(url);
     if (!target) {
       return null;

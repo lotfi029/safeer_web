@@ -132,6 +132,7 @@ export const ICONS = [
   'ban',
   'rotate-ccw',
   'mail-check',
+  'play',
 ];
 
 const dir = 'node_modules/lucide-static/icons';

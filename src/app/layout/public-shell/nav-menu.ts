@@ -20,7 +20,8 @@ import { Icon } from '../../shared/ui/icon/icon';
 
 /**
  * A header dropdown (≥1100px) — «الحوكمة» (sections, licences, board) and «من نحن» (about,
- * organisational structure): a disclosure button that shows its links. The links are always in the
+ * organisational structure): a disclosure button that shows its links, opened by hover (mouse/pen)
+ * or by click/keyboard. The links are always in the
  * SSR HTML (hidden until opened), so crawlers see them. Closes on Escape (focus back on the button),
  * on a click outside, when focus leaves it and after navigating.
  */
@@ -32,6 +33,8 @@ import { Icon } from '../../shared/ui/icon/icon';
     class: 'relative block',
     '(keydown.escape)': 'closeAndFocus()',
     '(focusout)': 'onFocusOut($event)',
+    '(pointerenter)': 'onPointerEnter($event)',
+    '(pointerleave)': 'onPointerLeave($event)',
   },
   template: `
     <button
@@ -45,7 +48,7 @@ import { Icon } from '../../shared/ui/icon/icon';
       "
       [attr.aria-controls]="menuId()"
       [attr.aria-expanded]="open()"
-      (click)="open.set(!open())"
+      (click)="onToggleClick()"
     >
       {{ label() }}
       <app-icon
@@ -58,7 +61,7 @@ import { Icon } from '../../shared/ui/icon/icon';
     </button>
     <div
       [id]="menuId()"
-      class="absolute start-0 top-full z-50 mt-2 w-72 rounded-card border border-border bg-card p-2 shadow-[var(--shadow-md)]"
+      class="absolute start-0 top-full z-50 mt-2 w-72 rounded-card border border-border bg-card p-2 shadow-[var(--shadow-md)] before:absolute before:inset-x-0 before:-top-3 before:h-3 before:content-['']"
       [hidden]="!open()"
     >
       <ul class="m-0 flex list-none flex-col p-0" [attr.aria-label]="label()">
@@ -112,7 +115,56 @@ export class NavMenu {
       }
     };
     doc.addEventListener('click', onClick);
-    inject(DestroyRef).onDestroy(() => doc.removeEventListener('click', onClick));
+    inject(DestroyRef).onDestroy(() => {
+      doc.removeEventListener('click', onClick);
+      this.cancelClose();
+    });
+  }
+
+  /** Set while the menu is open because the pointer is over it (not because it was clicked). */
+  private hoverOpened = false;
+  private closeTimer: ReturnType<typeof setTimeout> | null = null;
+
+  /**
+   * Click toggles. A click right after hover opened the menu keeps it open (the pointer reaches the
+   * button before the click lands), then it behaves as a normal toggle.
+   */
+  protected onToggleClick(): void {
+    if (this.hoverOpened && this.open()) {
+      this.hoverOpened = false;
+      this.open.set(true);
+      return;
+    }
+    this.open.set(!this.open());
+  }
+
+  /** Hover opens on mouse/pen only; touch keeps click-to-toggle. */
+  protected onPointerEnter(event: PointerEvent): void {
+    if (event.pointerType === 'touch') return;
+    this.cancelClose();
+    if (!this.open()) {
+      this.hoverOpened = true;
+      this.open.set(true);
+    }
+  }
+
+  /**
+   * A hover-opened menu closes shortly after the pointer leaves (the delay lets it cross the gap to
+   * the panel). A clicked-open menu stays until a click outside, Escape or navigation.
+   */
+  protected onPointerLeave(event: PointerEvent): void {
+    if (event.pointerType === 'touch' || !this.hoverOpened) return;
+    this.cancelClose();
+    this.closeTimer = setTimeout(() => {
+      this.closeTimer = null;
+      this.hoverOpened = false;
+      this.open.set(false);
+    }, 150);
+  }
+
+  private cancelClose(): void {
+    if (this.closeTimer) clearTimeout(this.closeTimer);
+    this.closeTimer = null;
   }
 
   protected closeAndFocus(): void {

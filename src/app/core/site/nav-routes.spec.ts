@@ -1,4 +1,4 @@
-import { appPathForApiUrl, navLabel, pathForNavSlug } from './nav-routes';
+import { appPathForApiUrl, isRetiredPath, navLabel, pathForNavSlug } from './nav-routes';
 
 describe('nav routes', () => {
   it('maps API nav slugs to app paths', () => {
@@ -18,6 +18,27 @@ describe('nav routes', () => {
     expect(appPathForApiUrl('javascript:alert(1)')).toBeNull();
     expect(appPathForApiUrl('//evil.example')).toBeNull();
     expect(appPathForApiUrl(null)).toBeNull();
+  });
+});
+
+describe('isRetiredPath', () => {
+  it('flags the retired scholarship pages in every URL form', () => {
+    for (const url of [
+      '/apply',
+      '/apply/',
+      '/scholarships',
+      '#/apply',
+      '#/scholarships',
+      '/apply?x=1',
+    ]) {
+      expect(isRetiredPath(url)).toBe(true);
+    }
+  });
+
+  it('leaves live pages, look-alikes, external and empty URLs alone', () => {
+    for (const url of ['/contact', '/about', '/apply-now', 'https://example.org/apply', null, '']) {
+      expect(isRetiredPath(url)).toBe(false);
+    }
   });
 });
 

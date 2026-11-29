@@ -122,5 +122,6 @@ export const ICON_NAMES = [
   'ban',
   'rotate-ccw',
   'mail-check',
+  'play',
 ] as const;
 export type IconName = (typeof ICON_NAMES)[number];

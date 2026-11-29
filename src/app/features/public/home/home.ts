@@ -7,6 +7,7 @@ import { PageState } from '../../../core/data/page-state';
 import { SITE_ORIGIN } from '../../../core/config/site-origin';
 import { LocaleService } from '../../../core/i18n/locale.service';
 import { SeoService } from '../../../core/seo/seo.service';
+import { isRetiredPath } from '../../../core/site/nav-routes';
 import { Counter } from '../../../shared/ui/counter/counter';
 import { FeatureCard } from '../../../shared/ui/card/card';
 import { FlowingLines } from '../../../shared/ui/flowing-lines/flowing-lines';
@@ -18,11 +19,16 @@ import { RichText } from '../../../shared/ui/rich-text/rich-text';
 import { SectionHeading } from '../../../shared/ui/section-heading/section-heading';
 import { plainText } from '../../../shared/text/plain-text';
 import { NewsCard } from '../news/news-card';
+import { HeroMediaView } from './hero-media';
 import { SectionButton } from '../section-link';
 
 export { homeResolver } from './home.resolver';
 
-/** Section keys this page knows how to render (seed order in CONTRACT-NOTES). Others are skipped. */
+/**
+ * Section keys this page knows how to render (seed order in CONTRACT-NOTES). Others are skipped,
+ * including `cta` («للتسجيل في جمعية سفير الدعوية»): the owner removed that band with the
+ * scholarship feature.
+ */
 export const HOME_SECTION_KEYS = [
   'hero',
   'about',
@@ -32,11 +38,10 @@ export const HOME_SECTION_KEYS = [
   'news',
   'testimonials',
   'partners',
-  'cta',
 ] as const;
 
 /**
- * W6: sections whose CMS `label` the prototype shows as an eyebrow. For the others (hero, cta) the
+ * W6: sections whose CMS `label` the prototype shows as an eyebrow. For the others (hero) the
  * label is only the section's name in the admin («الواجهة الرئيسية» / "Hero") and never renders.
  */
 export const EYEBROW_SECTION_KEYS: ReadonlySet<string> = new Set([
@@ -70,6 +75,7 @@ export const EYEBROW_SECTION_KEYS: ReadonlySet<string> = new Set([
     SectionHeading,
     NewsCard,
     SectionButton,
+    HeroMediaView,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -93,25 +99,31 @@ export const EYEBROW_SECTION_KEYS: ReadonlySet<string> = new Set([
                     <app-rich-text class="t-lead max-w-135" [html]="s.body" />
                   }
                   <div class="flex flex-wrap gap-4 [&_a]:w-full sm:[&_a]:w-auto">
-                    <app-section-button
-                      [label]="s.primaryButtonLabel"
-                      [url]="s.primaryButtonUrl"
-                      [arrow]="true"
-                    />
-                    <app-section-button
-                      variant="ghost"
-                      [label]="s.secondaryButtonLabel"
-                      [url]="s.secondaryButtonUrl"
-                    />
+                    @if (heroPrimaryHidden(s)) {
+                      <!-- The primary button pointed at a retired page: the secondary takes its place. -->
+                      <app-section-button
+                        [label]="s.secondaryButtonLabel"
+                        [url]="s.secondaryButtonUrl"
+                        [arrow]="true"
+                      />
+                    } @else {
+                      <app-section-button
+                        [label]="s.primaryButtonLabel"
+                        [url]="s.primaryButtonUrl"
+                        [arrow]="true"
+                      />
+                      <app-section-button
+                        variant="ghost"
+                        [label]="s.secondaryButtonLabel"
+                        [url]="s.secondaryButtonUrl"
+                      />
+                    }
                   </div>
                 </div>
-                <app-image
+                <app-hero-media
                   [asset]="s.imageAsset"
                   [placeholder]="'pages.home.heroImage' | transloco"
-                  [aspect]="[5, 4]"
                   [priority]="first"
-                  sizes="(min-width: 1024px) 560px, 100vw"
-                  imgClass="block w-full h-auto rounded-card"
                 />
               </div>
             </section>
@@ -372,36 +384,6 @@ export const EYEBROW_SECTION_KEYS: ReadonlySet<string> = new Set([
               <div class="min-h-60"></div>
             }
           }
-          @case ('cta') {
-            @defer (on viewport; hydrate on viewport) {
-              <section class="band py-14 md:py-16" [attr.aria-labelledby]="'s-' + s.id">
-                <div
-                  class="wrap flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between"
-                >
-                  <div class="flex max-w-155 flex-col gap-3">
-                    <h2 class="t-h2" [id]="'s-' + s.id">{{ s.heading }}</h2>
-                    @if (s.body) {
-                      <app-rich-text class="t-lead" [html]="s.body" />
-                    }
-                  </div>
-                  <div class="flex flex-wrap gap-4 [&_a]:w-full sm:[&_a]:w-auto">
-                    <app-section-button
-                      variant="onband"
-                      [label]="s.primaryButtonLabel"
-                      [url]="s.primaryButtonUrl"
-                    />
-                    <app-section-button
-                      variant="onband-ghost"
-                      [label]="s.secondaryButtonLabel"
-                      [url]="s.secondaryButtonUrl"
-                    />
-                  </div>
-                </div>
-              </section>
-            } @placeholder {
-              <div class="band min-h-60"></div>
-            }
-          }
         }
       }
     }
@@ -421,6 +403,11 @@ export class HomePage {
   );
 
   protected readonly icon = asIcon;
+
+  /** The hero's primary button is missing or points at a retired page (e.g. `/apply`). */
+  protected heroPrimaryHidden(s: PageSection): boolean {
+    return !s.primaryButtonLabel || !s.primaryButtonUrl || isRetiredPath(s.primaryButtonUrl);
+  }
 
   protected eyebrow(s: PageSection): string | null {
     return EYEBROW_SECTION_KEYS.has(s.sectionKey) ? s.label : null;
