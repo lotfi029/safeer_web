@@ -227,7 +227,7 @@ Mocked admin endpoints: **none**.
 | S5 | `API_INTERNAL_URL` defaults and `.env.example` use the API's port 3900; `.env.example` documents `HOST` | server `env.test` |
 | S3 | `npm audit fix`; sharp 0.35.5; leftovers under *Known issues* | full checks |
 | S8 | The proxy set `timeout` as well as `proxyTimeout`. httpxy applies `timeout` on the visitor's socket per request, so keep-alive connections leaked a `timeout` listener per request (and the socket died before the 504). Only `proxyTimeout` remains. | server `proxy-sockets.test` (501 listeners → ≤ 1; 504 kept); `scripts/proxy-load.mjs` (9,000 requests: warning + RSS +28 MB before, none + +3 MB after) |
-| Docker | `Dockerfile` (dist only, no `node_modules`, `USER node`, `HOST=0.0.0.0`), `.dockerignore`, CI `image` job (`.github/scripts/check-image.sh`), `image.yml` → `ghcr.io/lotfi029/safeer-web` on `v*` tags | the CI image check; locally the whole safeer_api `deploy/` stack + this image behind caddy:2 |
+| Docker | `Dockerfile` (dist only, no `node_modules`, `USER node`, `HOST=0.0.0.0`), `.dockerignore`, CI `image` job (`.github/scripts/check-image.sh`), CI `publish` job → `ghcr.io/lotfi029/safeer-web` (`main`: `:latest` + `:sha-<short>`; `v*` tags) after every other job is green; no auto-deploy | the CI image check; locally the whole safeer_api `deploy/` stack + this image behind caddy:2 |
 | Docs | `deployment.md` → VPS Docker topology | — |
 
 Not done here: `SAFEER_API_REF` → `v1.0.0` and the `docs/api/` refresh wait for the API tag (Prompt 2 item 8). CI's `e2e-real` still runs rc1 on mysql:8.0; move it to 8.4 with that bump.
