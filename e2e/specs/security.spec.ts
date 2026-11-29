@@ -36,7 +36,10 @@ test.describe('security headers + CSP (R1, R2)', () => {
       expect(csp).toBeTruthy();
       expect(csp).not.toContain('strict-dynamic');
       expect(csp).toContain("style-src-attr 'unsafe-inline'");
-      expect(csp).toContain('frame-src https://www.google.com https://www.openstreetmap.org;');
+      // The map hosts the API accepts for mapEmbedUrl (A12), and youtube-nocookie for the hero video.
+      expect(csp).toContain(
+        'frame-src https://www.google.com https://www.openstreetmap.org https://www.youtube-nocookie.com;',
+      );
       const nonce = nonceFromCsp(csp);
 
       const html = await res.text();
