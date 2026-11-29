@@ -155,6 +155,8 @@ export const en: Translation = {
     home: {
       heroImage: 'Scholarship students at an association event',
       aboutImage: 'Orientation session for incoming students',
+      playVideo: 'Play the video',
+      videoTitle: 'About the association (video)',
       partnerLogo: 'Partner logo',
       allPartners: 'See all partners',
     },

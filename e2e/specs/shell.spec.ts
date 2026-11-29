@@ -46,9 +46,10 @@ test.describe('public shell', () => {
     await page.goto('/ar');
     const nav = page.getByRole('navigation', { name: 'القائمة الرئيسية' });
     const links = nav.getByRole('link');
-    // Header bar: the 7 primary pages (prototype NAV) in API order, «من نحن» and governance as menu
-    // buttons (their links stay hidden until opened); the drawer lists all 9.
-    await expect(links).toHaveCount(5);
+    // Header bar: home, «من نحن», governance, work, news, partners (owner's order; contact is only the
+    // CTA button). «من نحن» and governance are menu buttons (links hidden until opened).
+    await expect(links).toHaveCount(4);
+    await expect(nav.getByRole('link', { name: 'تواصل معنا' })).toHaveCount(0);
     await expect(nav.getByRole('button', { name: 'الحوكمة' })).toBeVisible();
     await expect(nav.getByRole('button', { name: 'من نحن' })).toBeVisible();
     await expect(links.first()).toHaveText('الرئيسية');
@@ -57,6 +58,33 @@ test.describe('public shell', () => {
       'href',
       '/ar/work-areas',
     );
+    // Top-level entries, in the owner's order.
+    const entries = nav.locator(':scope > ul > li > a, :scope > ul > li > app-nav-menu > button');
+    await expect(entries).toHaveText([
+      'الرئيسية',
+      'من نحن',
+      'الحوكمة',
+      'مجالات عملنا',
+      'الأخبار',
+      'شركاؤنا',
+    ]);
+  });
+
+  test('header dropdowns open on hover and close when the pointer leaves', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await gotoHydrated(page, '/ar');
+    const button = page
+      .locator('app-site-header')
+      .getByRole('button', { name: 'من نحن', exact: true });
+    const menu = page.locator('#about-menu');
+    await button.hover();
+    await expect(menu).toBeVisible();
+    await expect(button).toHaveAttribute('aria-expanded', 'true');
+    // Crossing the gap to the panel keeps it open.
+    await menu.getByRole('link').first().hover();
+    await expect(menu).toBeVisible();
+    await page.mouse.move(5, 600);
+    await expect(menu).toBeHidden();
   });
 
   // W5: with real API titles the English header overflowed at 1440. Every width, both languages.
@@ -99,8 +127,8 @@ test.describe('public shell', () => {
     await expect(dialog.locator('a[drawerActions]')).toHaveAttribute('href', '/en/contact');
     await expect(dialog.locator('a[href*="/portal"], a[href*="/apply"]')).toHaveCount(0);
     if (usingMockApi) {
-      // 7 links + the collapsible «About» and governance groups (buttons).
-      await expect(dialog.getByRole('navigation').getByRole('link')).toHaveCount(7);
+      // 6 links (no contact: it is the drawer's CTA) + the «About» and governance groups (buttons).
+      await expect(dialog.getByRole('navigation').getByRole('link')).toHaveCount(6);
       await expect(dialog.getByRole('button', { name: 'Governance' })).toBeVisible();
       await expect(dialog.getByRole('button', { name: 'About' })).toBeVisible();
     }

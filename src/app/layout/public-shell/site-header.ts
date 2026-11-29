@@ -24,7 +24,7 @@ import { ThemeToggle } from './theme-toggle';
 /**
  * Sticky site header (prototype `siteNav`): brand, full nav from ≥1100px (F7 `nav` breakpoint, the
  * governance and «من نحن» entries as dropdowns),
- * language + theme, the contact CTA (≥768), burger → drawer below 1100px.
+ * language + theme, the contact CTA (≥768; contact is not a nav entry), burger → drawer below 1100px.
  */
 @Component({
   selector: 'app-site-header',

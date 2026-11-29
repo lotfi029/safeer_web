@@ -157,6 +157,8 @@ export const ar = {
     home: {
       heroImage: 'طلاب المنح في فعالية الجمعية',
       aboutImage: 'لقاء توجيهي للطلاب الوافدين',
+      playVideo: 'تشغيل الفيديو',
+      videoTitle: 'فيديو تعريفي بالجمعية',
       partnerLogo: 'شعار شريك',
       allPartners: 'مشاهدة كل الشركاء',
     },
