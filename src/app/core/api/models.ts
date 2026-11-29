@@ -104,6 +104,8 @@ export interface PageSection {
   secondaryButtonLabel: string | null;
   secondaryButtonUrl: string | null;
   imageAsset: Asset | null;
+  /** safeer_api 026: a YouTube link (validated server-side); the home hero shows it instead of the image. */
+  videoUrl?: string | null;
   sortOrder: number;
 }
 

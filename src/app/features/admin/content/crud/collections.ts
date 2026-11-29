@@ -437,6 +437,15 @@ export const COLLECTIONS: Record<string, CrudConfig> = {
         hint: 'buttonUrlHint',
       },
       { key: 'imageAssetId', type: 'media', label: 'image', media: 'image', nullable: true },
+      // safeer_api 026: the home hero shows this YouTube video in place of the image.
+      {
+        key: 'videoUrl',
+        type: 'url',
+        label: 'videoUrl',
+        max: 255,
+        nullable: true,
+        hint: 'videoUrlHint',
+      },
     ],
     primary: (r, l) =>
       pick(r, 'heading', l) || pick(r, 'label', l) || String(r['sectionKey'] ?? ''),

@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import type { NextFunction, Request, Response } from 'express';
-import { VIDEO_FRAME_ORIGINS } from '../app/core/site/hero-media';
+import { VIDEO_FRAME_ORIGINS, VIDEO_IMAGE_ORIGINS } from '../app/core/site/hero-media';
 import { MAP_FRAME_ORIGINS } from '../app/shared/map/map-embed';
 
 /** Placeholder in `index.html` (`<app-root ngCspNonce="__CSP_NONCE__">`), replaced per response. */
@@ -15,7 +15,7 @@ export function createNonce(): string {
  * `<script type="module" src>` (no nonce) and must be allowed by 'self'. Style attributes emitted by
  * SSR (NgOptimizedImage, host style bindings) need `style-src-attr 'unsafe-inline'`. Frames: only the
  * contact-page map hosts the API accepts for `settings.mapEmbedUrl` (A12) and the YouTube
- * privacy-enhanced host for the home hero video.
+ * privacy-enhanced host for the home hero video. Images: the YouTube thumbnail host for that video.
  */
 export function buildCsp(nonce: string): string {
   return [
@@ -23,7 +23,7 @@ export function buildCsp(nonce: string): string {
     `script-src 'self' 'nonce-${nonce}'`,
     `style-src-elem 'self' 'nonce-${nonce}'`,
     "style-src-attr 'unsafe-inline'",
-    "img-src 'self' data:",
+    `img-src 'self' data: ${VIDEO_IMAGE_ORIGINS.join(' ')}`,
     "font-src 'self'",
     "connect-src 'self'",
     `frame-src ${[...MAP_FRAME_ORIGINS, ...VIDEO_FRAME_ORIGINS].join(' ')}`,

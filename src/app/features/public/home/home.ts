@@ -124,6 +124,7 @@ export const EYEBROW_SECTION_KEYS: ReadonlySet<string> = new Set([
                   [asset]="s.imageAsset"
                   [placeholder]="'pages.home.heroImage' | transloco"
                   [priority]="first"
+                  [videoUrl]="s.videoUrl"
                 />
               </div>
             </section>

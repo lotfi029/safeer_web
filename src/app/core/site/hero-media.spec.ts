@@ -1,4 +1,4 @@
-import { safeVideoSrc, youTubeEmbedUrl, youTubeId } from './hero-media';
+import { youTubeEmbedUrl, youTubeId, youTubeThumbnail } from './hero-media';
 
 describe('hero media', () => {
   it('reads the video id from every YouTube URL form', () => {
@@ -9,6 +9,7 @@ describe('hero media', () => {
       'https://youtu.be/dQw4w9WgXcQ?si=abc',
       'https://www.youtube.com/shorts/dQw4w9WgXcQ',
       'https://www.youtube.com/embed/dQw4w9WgXcQ',
+      'https://www.youtube.com/live/dQw4w9WgXcQ',
       'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ',
     ]) {
       expect(youTubeId(url)).toBe('dQw4w9WgXcQ');
@@ -36,12 +37,12 @@ describe('hero media', () => {
     );
   });
 
-  it('accepts only same-origin .mp4 paths', () => {
-    expect(safeVideoSrc('/media/hero.mp4')).toBe('/media/hero.mp4');
-    expect(safeVideoSrc('/media/Hero.MP4?v=2')).toBe('/media/Hero.MP4?v=2');
-    expect(safeVideoSrc('//evil.example/x.mp4')).toBeNull();
-    expect(safeVideoSrc('https://evil.example/x.mp4')).toBeNull();
-    expect(safeVideoSrc('/media/hero.webm')).toBeNull();
-    expect(safeVideoSrc(null)).toBeNull();
+  it('reads the thumbnail from i.ytimg.com, large first with a guaranteed fallback', () => {
+    expect(youTubeThumbnail('dQw4w9WgXcQ')).toBe(
+      'https://i.ytimg.com/vi/dQw4w9WgXcQ/maxresdefault.jpg',
+    );
+    expect(youTubeThumbnail('dQw4w9WgXcQ', 'hq')).toBe(
+      'https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg',
+    );
   });
 });

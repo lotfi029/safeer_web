@@ -269,6 +269,7 @@ export const en: AdminTranslation = {
       heading: 'Heading',
       primaryButtonLabel: 'Primary button text',
       primaryButtonUrl: 'Primary button link',
+      videoUrl: 'YouTube video link',
       secondaryButtonLabel: 'Secondary button text',
       secondaryButtonUrl: 'Secondary button link',
       image: 'Image',
@@ -297,6 +298,8 @@ export const en: AdminTranslation = {
       sectionKeyHint:
         'A fixed id the site uses to place the section; don’t change it on existing sections.',
       buttonUrlHint: 'A path on the site (e.g. /contact) or a full link.',
+      videoUrlHint:
+        'Home hero only. Paste a YouTube link (youtube.com/watch?v=… or youtu.be/…); the video shows in place of the image. Leave empty to show the image.',
       publishedOnHint: 'Set to today when published, if left empty.',
       coverHint: 'A published story without a cover shows a stand-in image.',
     },

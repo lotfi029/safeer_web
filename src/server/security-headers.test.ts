@@ -28,6 +28,11 @@ describe('CSP (R1)', () => {
     );
   });
 
+  it('allows images from this site, data: and the YouTube thumbnail host only', () => {
+    const imgSrc = csp.split('; ').find((d) => d.startsWith('img-src '));
+    expect(imgSrc).toBe("img-src 'self' data: https://i.ytimg.com");
+  });
+
   it('locks down framing of this site, objects, base and forms', () => {
     for (const d of [
       "frame-ancestors 'none'",
