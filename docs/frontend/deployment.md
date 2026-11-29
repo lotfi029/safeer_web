@@ -45,8 +45,10 @@ visitor ─HTTPS─▶ Caddy (edge) ─▶ safeer-web:4000 ─▶ api:3900 ─�
 
 ## 2. The image
 
-- **Image:** `ghcr.io/lotfi029/safeer-web:<tag>`, built from `Dockerfile` by
-  `.github/workflows/image.yml`. It's pushed on a `v*` tag, and `:sha-<short>` on every publish.
+- **Image:** `ghcr.io/lotfi029/safeer-web:<tag>`, built from `Dockerfile` by the `publish` job of
+  `.github/workflows/ci.yml`, only after lint, unit, build, both e2e runs, the image check and Lighthouse
+  pass: `:sha-<short>` and `:latest` on a push to `main`, `:<tag>` on a `v*` tag. CI never deploys;
+  release by hand on the VPS with `./deploy.sh web <tag>` (safeer_api `DEPLOYMENT-VPS.md` §8).
 - **Build stage:** Node 24.21.0 (`.nvmrc`); `npm ci`, `npm run build`.
 - **Runtime stage:** Node 24.21.0 slim with only `dist/safeer_web/`. The server bundle carries Express,
   the proxy and Angular, so there are **no `node_modules`**.
