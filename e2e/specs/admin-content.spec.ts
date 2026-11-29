@@ -331,6 +331,11 @@ test.describe('admin content', () => {
       await d.getByRole('button', { name: 'Save' }).click();
       await expect(d.getByRole('alert').first()).toBeVisible();
       await d.getByLabel('Primary button link').fill('/contact');
+      // The YouTube link field (safeer_api 026): a link that isn't YouTube is refused on its field.
+      await d.getByLabel('YouTube video link').fill('https://example.org/watch?v=dQw4w9WgXcQ');
+      await d.getByRole('button', { name: 'Save' }).click();
+      await expect(d.getByRole('alert').first()).toBeVisible();
+      await d.getByLabel('YouTube video link').fill('https://youtu.be/dQw4w9WgXcQ');
       await d.getByRole('button', { name: 'Save' }).click();
       await expect(d).toBeHidden();
       const row = rowOf(page, '[عنوان القسم]');
@@ -340,6 +345,7 @@ test.describe('admin content', () => {
         sectionKey: string;
         bodyAr: string;
         isPublished: boolean;
+        videoUrl: string | null;
       }>('page-sections', {
         pageId: p.id,
       });
@@ -347,6 +353,7 @@ test.describe('admin content', () => {
         sectionKey: 'intro',
         isPublished: false,
         bodyAr: '**نص**',
+        videoUrl: 'https://youtu.be/dQw4w9WgXcQ',
       });
     } finally {
       await content.remove('pages', p.id);

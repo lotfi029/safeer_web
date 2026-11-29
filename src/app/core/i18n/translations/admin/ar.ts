@@ -268,6 +268,7 @@ export const ar = {
       heading: 'العنوان',
       primaryButtonLabel: 'نص الزر الأساسي',
       primaryButtonUrl: 'رابط الزر الأساسي',
+      videoUrl: 'رابط فيديو يوتيوب',
       secondaryButtonLabel: 'نص الزر الثانوي',
       secondaryButtonUrl: 'رابط الزر الثانوي',
       image: 'الصورة',
@@ -294,6 +295,8 @@ export const ar = {
       valueHint: 'أرقام فقط. اتركه فارغًا ليظهر «—».',
       sectionKeyHint: 'معرّف ثابت يستخدمه الموقع لعرض القسم؛ لا تغيّره في الأقسام القائمة.',
       buttonUrlHint: 'مسار داخل الموقع (مثل: /contact) أو رابط كامل.',
+      videoUrlHint:
+        'للواجهة الرئيسية فقط. الصق رابط يوتيوب (youtube.com/watch?v=… أو youtu.be/…) ليظهر الفيديو مكان الصورة. اتركه فارغًا لعرض الصورة.',
       publishedOnHint: 'يُضبط تلقائيًا على تاريخ اليوم عند النشر إن تُرك فارغًا.',
       coverHint: 'الخبر المنشور دون غلاف يُعرض بصورة بديلة.',
     },

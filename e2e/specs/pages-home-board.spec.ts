@@ -1,5 +1,8 @@
 import { expect, test } from '@playwright/test';
 import { checkScreen, matrix, openAt } from '../support/matrix';
+import { disposeSetupAdmin, setupAdmin } from '../support/real-api';
+
+test.afterAll(disposeSetupAdmin);
 
 test.describe('public pages: home, board', () => {
   for (const { viewport, locale } of matrix()) {
@@ -99,6 +102,54 @@ test.describe('public pages: home, board', () => {
       expect(text).toMatch(/^\[صورة: .+\]$/);
       await expect(ph).toHaveAttribute('aria-label', text);
     }
+  });
+
+  test('home hero: a YouTube link set in the dashboard shows its thumbnail, and plays in place on click', async ({
+    page,
+  }) => {
+    const admin = await setupAdmin();
+    const sections = await admin.get<{
+      data: { id: string; sectionKey: string; pageId: string }[];
+    }>('admin/page-sections', { limit: 100 });
+    const hero = sections.data.find((s) => s.sectionKey === 'hero')!;
+    // The thumbnail and the player are YouTube's: answer them locally so the test needs no network.
+    await page.route('https://i.ytimg.com/**', (route) => route.fulfill({ status: 404, body: '' }));
+    await page.route('https://www.youtube-nocookie.com/**', (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'text/html',
+        body: '<!doctype html><title>v</title>',
+      }),
+    );
+    try {
+      await admin.patch(`admin/page-sections/${hero.id}`, {
+        videoUrl: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+      });
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await expect(async () => {
+        await page.goto('/ar');
+        await expect(page.getByTestId('hero-video')).toBeVisible({ timeout: 1000 });
+      }).toPass({ timeout: 15_000 });
+      const hero$ = page.locator('main section').first();
+      await expect(hero$.getByTestId('hero-video-thumb')).toHaveAttribute(
+        'src',
+        /^https:\/\/i\.ytimg\.com\/vi\/dQw4w9WgXcQ\/(maxres|hq)default\.jpg$/,
+      );
+      await expect(hero$.locator('iframe')).toHaveCount(0);
+      await hero$.getByTestId('hero-play').click();
+      await expect(hero$.getByTestId('hero-player')).toHaveAttribute(
+        'src',
+        /^https:\/\/www\.youtube-nocookie\.com\/embed\/dQw4w9WgXcQ\?/,
+      );
+      await expect(hero$.getByTestId('hero-play')).toHaveCount(0);
+    } finally {
+      await admin.patch(`admin/page-sections/${hero.id}`, { videoUrl: null });
+    }
+    // Without a link, the hero image is back.
+    await expect(async () => {
+      await page.goto('/ar');
+      await expect(page.getByTestId('hero-video')).toHaveCount(0, { timeout: 1000 });
+    }).toPass({ timeout: 15_000 });
   });
 
   test('forward arrows point in the reading direction', async ({ page }) => {

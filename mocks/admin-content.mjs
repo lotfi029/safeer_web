@@ -23,6 +23,37 @@ const RESERVED_POST_SLUGS = new Set([
 const SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
 /** Collection behaviour, as each controller configures the kernel. */
+const YOUTUBE_HOSTS = new Set([
+  'youtube.com',
+  'www.youtube.com',
+  'm.youtube.com',
+  'youtube-nocookie.com',
+  'www.youtube-nocookie.com',
+]);
+
+/** safeer_api 026 `youTubeVideoId()`: the id of an https YouTube video link, or null. */
+export function youTubeVideoId(value) {
+  let url;
+  try {
+    url = new URL(String(value).trim());
+  } catch {
+    return null;
+  }
+  if (url.protocol !== 'https:' || url.username || url.password || url.port) return null;
+  let id = null;
+  if (url.hostname === 'youtu.be') id = url.pathname.split('/')[1] ?? null;
+  else if (YOUTUBE_HOSTS.has(url.hostname)) {
+    const [, first, second] = url.pathname.split('/');
+    id =
+      first === 'watch'
+        ? url.searchParams.get('v')
+        : ['shorts', 'embed', 'live'].includes(first)
+          ? (second ?? null)
+          : null;
+  }
+  return id && /^[\w-]{11}$/.test(id) ? id : null;
+}
+
 export const KERNEL = {
   'work-areas': {
     area: 'content',
@@ -323,6 +354,13 @@ export function contentRoutes(ctx) {
       if (v && !/^(https?:\/\/|mailto:|tel:)/i.test(v) && !/^\/(?!\/)[^\s\\]*$/.test(v)) {
         return invalid(key, 'must be an http(s), mailto: or tel: URL, or a path on the site');
       }
+    }
+    // safeer_api 026 youtubeVideoUrl(): https, a YouTube host, an 11-character id.
+    if (body?.videoUrl !== undefined && body.videoUrl !== null && !youTubeVideoId(body.videoUrl)) {
+      return invalid(
+        'videoUrl',
+        'must be an https YouTube video link (youtube.com/watch?v=…, youtu.be/…, /shorts/…, /embed/… or /live/…)',
+      );
     }
     if (
       endpoint === 'doc-categories' &&

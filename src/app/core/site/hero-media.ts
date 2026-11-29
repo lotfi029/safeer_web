@@ -1,17 +1,9 @@
 /**
- * What the home hero shows beside its text: the CMS hero image, or a video (never both). A video
- * shows the CMS hero image as its poster with a play button; the player loads only on click.
- *
- * The API has no video field yet (the media library takes images only), so the choice lives here:
- *   { kind: 'image' }
- *   { kind: 'youtube', url: 'https://www.youtube.com/watch?v=…' }   (or youtu.be/…, /shorts/…)
- *   { kind: 'mp4', src: '/media/hero.mp4' }                         (file in public/media/)
+ * The home hero's video: a YouTube link set in the dashboard (page section `videoUrl`, safeer_api
+ * migration 026, validated there by `youtubeVideoUrl()`). With a valid link the hero shows the
+ * video's YouTube thumbnail with a play button, and the youtube-nocookie player only after a click;
+ * without one it shows the section image. Only the 11-character id is ever put into a URL.
  */
-export type HeroMedia =
-  { kind: 'image' } | { kind: 'youtube'; url: string } | { kind: 'mp4'; src: string };
-
-export const HERO_MEDIA: HeroMedia = { kind: 'image' };
-
 const YOUTUBE_ID = /^[\w-]{11}$/;
 
 /** The 11-character video id of a YouTube URL, or null when it isn't one. */
@@ -48,8 +40,13 @@ export function youTubeEmbedUrl(id: string): string {
   return `https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0&playsinline=1`;
 }
 
-/** Same-origin MP4 paths only (`/media/hero.mp4`); anything else is dropped. */
-export function safeVideoSrc(src: string | null | undefined): string | null {
-  const value = src?.trim() ?? '';
-  return /^\/(?!\/)[^?#]*\.mp4(\?[^#]*)?$/i.test(value) ? value : null;
+/** Image host the CSP allows for the video thumbnail (`src/server/security-headers.ts`). */
+export const VIDEO_IMAGE_ORIGINS: readonly string[] = ['https://i.ytimg.com'];
+
+/**
+ * The video's YouTube thumbnail. `maxresdefault` (1280×720) exists for most videos; `hqdefault`
+ * (480×360) always does, so it is the fallback when the large one fails to load.
+ */
+export function youTubeThumbnail(id: string, size: 'maxres' | 'hq' = 'maxres'): string {
+  return `https://i.ytimg.com/vi/${id}/${size === 'maxres' ? 'maxresdefault' : 'hqdefault'}.jpg`;
 }

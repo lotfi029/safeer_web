@@ -154,8 +154,17 @@ export function createMockBackend(fixtures) {
     [
       'GET',
       /^\/api\/v1\/home$/,
-      ({ lang }) =>
-        db.fixtures.home ? json(200, collapse(db.fixtures.home, lang)) : problem(404, 'NOT_FOUND'),
+      // A section's `videoUrl` comes from the admin table (mocks/admin-content.mjs), so setting the
+      // hero video in the dashboard shows on the home page, as it does on the real API.
+      ({ lang }) => {
+        if (!db.fixtures.home) return problem(404, 'NOT_FOUND');
+        const admin = db.content?.['page-sections'] ?? [];
+        const sections = db.fixtures.home.sections.map((s) => ({
+          ...s,
+          videoUrl: admin.find((a) => a.id === s.id)?.videoUrl ?? null,
+        }));
+        return json(200, collapse({ ...db.fixtures.home, sections }, lang));
+      },
     ],
     [
       'GET',

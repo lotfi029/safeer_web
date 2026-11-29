@@ -292,6 +292,12 @@ The server modules live in `src/server/*.ts`, each with a `.test.ts`. Deployment
 
 ---
 
+
+### Home hero video (safeer_api 026)
+- The hero shows the section's **YouTube link** (`videoUrl`, set in the dashboard: Pages → Home → hero → «رابط فيديو يوتيوب») in place of its image: the YouTube thumbnail (`i.ytimg.com`, maxres → hq fallback) with a play button, and the youtube-nocookie player in the same frame only after a click (`features/public/home/hero-media.ts`). No link (or an invalid one) → the image, as before. The API validates the link (`youtubeVideoUrl()`); the web re-checks the id (`core/site/hero-media.ts` `youTubeId`).
+- CSP: `img-src` adds `https://i.ytimg.com`; `frame-src` keeps `https://www.youtube-nocookie.com`. The hard-coded `HERO_MEDIA` constant and the MP4 option are gone.
+- Mock API: `PATCH admin/page-sections` validates `videoUrl` like the API, and `GET /home` takes each section's `videoUrl` from the admin table.
+
 ## 2. UI kit inventory
 
 Everything is in `src/app/shared/ui/`. Each component is standalone and OnPush, works in RTL/LTR and light/dark, and is demoed at `/:lang/_kit` (dev and e2e builds only). The Anchor column is the section id on that page.
