@@ -1,6 +1,7 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { signInAs } from '../support/admin';
-import { content, tagOf, uniquePdf, uniquePng } from '../support/content';
+import { content, tagOf, uniqueMp4, uniquePdf, uniquePng } from '../support/content';
+import { usingMockApi } from '../support/env';
 import { checkScreen, matrix } from '../support/matrix';
 import { disposeSetupAdmin, staffAccount } from '../support/real-api';
 import { useRealDb } from '../support/real-db';
@@ -489,6 +490,90 @@ test.describe('admin content', () => {
       await expect(panel.getByTestId('news-file')).toContainText('Report');
     } finally {
       await content.remove('news', post.id);
+    }
+  });
+
+  test('news video: a YouTube link plays in place of the cover; an MP4 uploads, plays and is removed', async ({
+    page,
+  }) => {
+    const cats = await content.list<{ id: string }>('news-categories');
+    const yt = tagOf('Tube');
+    const ytPost = await content.create<{ id: string; slug: string }>('news', {
+      titleAr: `[${yt}]`,
+      titleEn: yt,
+      categoryId: cats.data[0].id,
+      videoUrl: 'https://youtu.be/dQw4w9WgXcQ',
+      publishedOn: '2030-01-01',
+      isPublished: true,
+    });
+    const mp4 = tagOf('Clip');
+    const mp4Post = await content.create<{ id: string; slug: string }>('news', {
+      titleAr: `[${mp4}]`,
+      titleEn: mp4,
+      categoryId: cats.data[0].id,
+    });
+    // YouTube's thumbnail and player: answered locally so the test needs no network.
+    await page.route('https://i.ytimg.com/**', (route) => route.fulfill({ status: 404, body: '' }));
+    await page.route('https://www.youtube-nocookie.com/**', (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'text/html',
+        body: '<!doctype html><title>v</title>',
+      }),
+    );
+    try {
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.goto(`/en/news/${ytPost.slug}`);
+      await expect(page.getByTestId('article-cover')).toHaveCount(0);
+      await expect(page.getByTestId('article-video-thumb')).toHaveAttribute(
+        'src',
+        /^https:\/\/i\.ytimg\.com\/vi\/dQw4w9WgXcQ\//,
+      );
+      await page.getByTestId('article-play').click();
+      await expect(page.getByTestId('article-player')).toHaveAttribute(
+        'src',
+        /^https:\/\/www\.youtube-nocookie\.com\/embed\/dQw4w9WgXcQ\?/,
+      );
+      if (!usingMockApi) {
+        // The feed marks it (the mock's public feed lists only its fixtures).
+        await page.goto(`/en/news?q=${encodeURIComponent(yt)}`);
+        await expect(page.getByTestId('news-card-video')).toHaveCount(1);
+      }
+
+      // An MP4, through the editor.
+      await asEditor(page, `/admin/news/${mp4Post.id}`);
+      const panel = page.getByTestId('news-video');
+      await panel.getByLabel('Upload an MP4').check();
+      await panel.getByLabel('Video file (MP4)').setInputFiles(uniqueMp4());
+      await panel.getByRole('button', { name: 'Upload video' }).click();
+      await expect(panel.getByTestId('news-video-current')).toBeVisible();
+      await expect(panel.locator('video source')).toHaveAttribute('src', /^\/files\/[0-9a-f-]+$/);
+
+      await page.getByRole('button', { name: 'Save and publish' }).click();
+      await expect(page.getByTestId('news-status')).toHaveText('Published');
+      // A plain save keeps the panel's video.
+      await expect(panel.getByTestId('news-video-current')).toBeVisible();
+
+      await page.goto(`/en/news/${mp4Post.slug}`);
+      const source = page.getByTestId('article-video-player').locator('source');
+      await expect(source).toHaveAttribute('type', 'video/mp4');
+      const src = (await source.getAttribute('src'))!;
+      expect(src).toMatch(/^\/files\/[0-9a-f-]+$/);
+      if (!usingMockApi) {
+        // Byte ranges reach the API through the web server's proxy (video seeking).
+        const part = await page.request.get(src, { headers: { Range: 'bytes=4-11' } });
+        expect(part.status()).toBe(206);
+        expect((await part.body()).toString('ascii')).toBe('ftypisom');
+      }
+
+      await page.goto(`/en/admin/news/${mp4Post.id}`);
+      await panel.getByRole('button', { name: 'Remove video' }).click();
+      await page.getByRole('alertdialog').getByRole('button', { name: 'Remove video' }).click();
+      await expect(panel.getByTestId('news-video-current')).toHaveCount(0);
+      await expect(panel.getByLabel('YouTube link')).toBeVisible();
+    } finally {
+      await content.remove('news', ytPost.id);
+      await content.remove('news', mp4Post.id);
     }
   });
 

@@ -107,6 +107,8 @@ const KNOWN_CODES = new Set([
   'ROLE_IN_USE',
   'ROLE_IMMUTABLE',
   'ROLE_KEY_TAKEN',
+  // safeer_api 028 (news video)
+  'VIDEO_CONFLICT',
 ]);
 
 /** Transloco key for a problem code (`errors.codes.X`), or the generic/network message. */

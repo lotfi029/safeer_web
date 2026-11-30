@@ -304,6 +304,13 @@ The server modules live in `src/server/*.ts`, each with a `.test.ts`. Deployment
 - Mock API: attachment routes (`mocks/admin-content.mjs`), the media list hides attachment files, and `GET news/:slug` also serves stories created in the dashboard, with their `coverShape` and `attachments`. Both mock readers pass multipart text fields through.
 - e2e: `admin-content.spec.ts` «news: cover shape and PDF attachments» runs on both backends.
 
+### News video (safeer_api 028)
+- A story has at most **one video**, shown **in place of the cover** on the story page (like a social post): a **YouTube link** (the shared lite player `shared/ui/video/youtube-player.ts`: thumbnail, youtube-nocookie player on click; the home hero uses the same component) or an **uploaded MP4** (≤ 50 MB, a native `<video controls preload="metadata">` with the cover as poster, served from `/files/:publicId` with byte ranges for seeking). The cover is still used on cards and for sharing.
+- Editor: «فيديو الخبر» panel (`features/admin/content/news/news-video.ts`, after the form, once the story is saved): choose YouTube link or MP4 upload; shows the current video with «إزالة الفيديو». One video: the other kind is offered only after removing the current one (`409 VIDEO_CONFLICT` otherwise). The MP4 never goes to the media library.
+- Cards (`news-card.ts`, the featured story on `/news`) show a ▶ badge when `hasVideo`.
+- CSP: unchanged (`media-src` falls back to `default-src 'self'`; the YouTube hosts were already allowed for the hero). The `/files` proxy passes `Range` through.
+- Mock API: `POST/DELETE admin/news/:id/video`, the one-video rule, `hasVideo`, `videoUrl`/`videoAsset` on the story. e2e: «news video: a YouTube link plays… an MP4 uploads, plays and is removed» (both backends; the 206 range check and the card badge on the real API only).
+
 ## 2. UI kit inventory
 
 Everything is in `src/app/shared/ui/`. Each component is standalone and OnPush, works in RTL/LTR and light/dark, and is demoed at `/:lang/_kit` (dev and e2e builds only). The Anchor column is the section id on that page.

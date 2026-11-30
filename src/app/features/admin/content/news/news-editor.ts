@@ -32,6 +32,8 @@ import { emptyModel, modelFromRow, pick, toBody, validate } from '../crud/crud-c
 import { CrudFields, toFieldErrors } from '../crud/crud-fields';
 import { StaffSessionStore } from '../../../../core/auth/staff-session.store';
 import { NewsAttachments } from './news-attachments';
+import { NewsVideo } from './news-video';
+import type { MediaAsset } from '../../../../core/api/admin/content-api';
 
 /** safeer_api `RESERVED_POST_SLUGS` (common/validation/slug.ts: 12 words at rc1). */
 export const RESERVED_POST_SLUGS = new Set([
@@ -65,7 +67,16 @@ export function slugProblem(slug: string): 'required' | 'slug' | 'reserved' | nu
  */
 @Component({
   selector: 'app-news-editor',
-  imports: [RouterLink, TranslocoPipe, Button, Icon, AdminPageHead, CrudFields, NewsAttachments],
+  imports: [
+    RouterLink,
+    TranslocoPipe,
+    Button,
+    Icon,
+    AdminPageHead,
+    CrudFields,
+    NewsVideo,
+    NewsAttachments,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block' },
   template: `
@@ -206,6 +217,15 @@ export function slugProblem(slug: string): 'required' | 'slug' | 'reserved' | nu
         </div>
       </form>
 
+      <app-news-video
+        class="mt-6"
+        [postId]="post()?.id ?? null"
+        [initialLink]="$any(post()?.['videoUrl'] ?? null)"
+        [initialAsset]="videoAsset()"
+        [canManage]="canManage()"
+        [canDelete]="canDelete()"
+      />
+
       <app-news-attachments
         class="mt-6"
         [postId]="post()?.id ?? null"
@@ -245,6 +265,10 @@ export class NewsEditor {
   private readonly server = signal<Record<string, string[]>>({});
 
   protected readonly published = computed(() => this.post()?.['isPublished'] === true);
+  /** 028: the uploaded MP4 (admin GET `videoAsset`), for the video panel. */
+  protected readonly videoAsset = computed(
+    () => (this.post()?.['videoAsset'] as MediaAsset | null | undefined) ?? null,
+  );
   protected readonly coverMissing = computed(() => this.warnings().includes('COVER_MISSING'));
   private readonly client = computed(() => validate(this.fields, this.model()));
   protected readonly errors = computed<Record<string, FieldErrorLike[]>>(() => {

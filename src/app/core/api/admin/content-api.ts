@@ -27,7 +27,7 @@ export type WithWarnings<T> = T & { warnings?: string[] };
 export interface MediaAsset {
   id: Id;
   publicId: string;
-  kind: 'image' | 'pdf';
+  kind: 'image' | 'pdf' | 'video';
   mimeType: string;
   sizeBytes: number;
   originalName: string;
@@ -185,6 +185,25 @@ export class ContentApi {
 
   deleteNewsAttachment(postId: Id, id: Id): Observable<{ deleted: true }> {
     return this.http.delete<{ deleted: true }>(`${A}/news/${enc(postId)}/attachments/${enc(id)}`);
+  }
+
+  // ---------- news video (028) ----------
+
+  /** Multipart `file` (an MP4, ≤ 50 MB); replaces an earlier upload. 409 VIDEO_CONFLICT with a YouTube link set. */
+  uploadNewsVideo(
+    postId: Id,
+    file: File,
+  ): Observable<{ videoAssetId: Id; videoAsset: MediaAsset }> {
+    const form = new FormData();
+    form.append('file', file, file.name);
+    return this.http.post<{ videoAssetId: Id; videoAsset: MediaAsset }>(
+      `${A}/news/${enc(postId)}/video`,
+      form,
+    );
+  }
+
+  deleteNewsVideo(postId: Id): Observable<{ deleted: true }> {
+    return this.http.delete<{ deleted: true }>(`${A}/news/${enc(postId)}/video`);
   }
 
   // ---------- media ----------

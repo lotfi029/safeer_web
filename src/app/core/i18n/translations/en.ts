@@ -226,6 +226,7 @@ export const en: Translation = {
       ALT_TEXT_REQUIRED: 'Add the image’s Arabic alt text before using it.',
       LAST_ADMIN: 'This cannot be done to the last active administrator.',
       SLUG_TAKEN: 'That slug is already used by another story.',
+      VIDEO_CONFLICT: 'A story has one video: remove the current one first.',
       PUBLISH_BLOCKED: 'This item cannot be published until it is complete.',
       UNSUPPORTED_PROVIDER: 'This provider is not supported.',
       SOURCE_TYPE_MISMATCH: 'The source type does not match this item.',

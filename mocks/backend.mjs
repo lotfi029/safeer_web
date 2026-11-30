@@ -336,6 +336,7 @@ export function createMockBackend(fixtures) {
               readMinutes: post.readMinutes ?? 2,
               related,
               attachments: publicAttachments(post.id),
+              ...publicVideo(post),
               ...(post.isPublished === false
                 ? { previewFileQuery: `preview=mock-preview&post=${post.id}` }
                 : {}),
@@ -601,6 +602,11 @@ export function createMockBackend(fixtures) {
       coverAsset: coverAsset ?? null,
       // 027: the admin row's shape wins (an editor changed it), then the fixture's, then landscape.
       coverShape: adminNews(id)?.coverShape ?? p.coverShape ?? 'landscape',
+      // 028: a story with a YouTube link or an uploaded MP4 (cards show a ▶ badge).
+      hasVideo: !!(
+        (adminNews(id)?.videoUrl ?? p.videoUrl) ||
+        (adminNews(id)?.videoAssetId ?? p.videoAssetId)
+      ),
       category: category ?? null,
     };
   }
@@ -638,6 +644,30 @@ export function createMockBackend(fixtures) {
         : null,
       category: category ?? null,
       readMinutes: 1,
+    };
+  }
+
+  /** 028: the story's video as GET news/:slug serves it (the admin row's values win). */
+  function publicVideo(post) {
+    const row = adminNews(post.id);
+    const videoUrl = row?.videoUrl ?? post.videoUrl ?? null;
+    const assetId = row?.videoAssetId ?? post.videoAssetId ?? null;
+    const a = assetId ? (db.media ?? []).find((m) => m.id === assetId) : null;
+    return {
+      videoUrl,
+      videoAsset: a
+        ? {
+            id: a.id,
+            publicId: a.publicId,
+            kind: a.kind,
+            mimeType: a.mimeType,
+            sizeBytes: a.sizeBytes,
+            widthPx: null,
+            heightPx: null,
+            altAr: null,
+            altEn: null,
+          }
+        : null,
     };
   }
 

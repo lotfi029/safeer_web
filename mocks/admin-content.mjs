@@ -232,6 +232,8 @@ export const KERNEL = {
       bodyEn: null,
       coverAssetId: null,
       coverShape: 'landscape',
+      videoUrl: null,
+      videoAssetId: null,
       publishedOn: null,
     },
   },
@@ -293,6 +295,7 @@ export function contentRoutes(ctx) {
   /** 027: a news-attachment file goes with its last attachment row. */
   function dropOrphanAttachmentAsset(assetId) {
     if (db.postAttachments.some((r) => r.assetId === assetId)) return;
+    if (table('news').some((p) => p.videoAssetId === assetId)) return;
     const i = db.media.findIndex((a) => a.id === assetId && a.libraryHidden);
     if (i >= 0) db.media.splice(i, 1);
   }
@@ -665,6 +668,63 @@ export function contentRoutes(ctx) {
       },
     ],
 
+    // ---------- news video (028) ----------
+    [
+      'POST',
+      /^\/api\/v1\/admin\/news\/([^/]+)\/video$/,
+      ({ req, params, body }) => {
+        const g = guard(req, 'content', { write: true });
+        if (g.error) return g.error;
+        const post = table('news').find((p) => p.id === params[0]);
+        if (!post) return problem(404, 'NOT_FOUND');
+        if (post.videoUrl) return problem(409, 'VIDEO_CONFLICT', { field: 'videoUrl' });
+        const file = body?.file;
+        if (!file || !file.size)
+          return invalid('file', 'A file is required — send it as the multipart field "file"');
+        if (file.type !== 'video/mp4') return invalid('file', 'Unsupported file type');
+        if (file.size > 50 * 1024 * 1024) return invalid('file', 'File too large');
+        const at = nowIso();
+        const id = nextId();
+        const asset = {
+          id,
+          publicId: `00000000-0000-4000-8000-${id.padStart(12, '0')}`,
+          kind: 'video',
+          mimeType: 'video/mp4',
+          sizeBytes: file.size,
+          originalName: file.name,
+          storageKey: `assets/mock/${id}`,
+          checksumSha256: id.padStart(64, '0'),
+          widthPx: null,
+          heightPx: null,
+          altAr: null,
+          altEn: null,
+          libraryHidden: true,
+          uploadedBy: g.staff.id,
+          createdAt: at,
+          updatedAt: at,
+        };
+        db.media.push(asset);
+        const previous = post.videoAssetId;
+        post.videoAssetId = id;
+        if (previous) dropOrphanAttachmentAsset(previous);
+        return json(201, { videoAssetId: id, videoAsset: asset });
+      },
+    ],
+    [
+      'DELETE',
+      /^\/api\/v1\/admin\/news\/([^/]+)\/video$/,
+      ({ req, params }) => {
+        const g = guard(req, 'content', { write: true });
+        if (g.error) return g.error;
+        const post = table('news').find((p) => p.id === params[0]);
+        if (!post?.videoAssetId) return problem(404, 'NOT_FOUND');
+        const previous = post.videoAssetId;
+        post.videoAssetId = null;
+        dropOrphanAttachmentAsset(previous);
+        return json(200, { deleted: true });
+      },
+    ],
+
     // ---------- media ----------
     [
       'GET',
@@ -842,7 +902,13 @@ export function contentRoutes(ctx) {
           if (g.error) return g.error;
           const row = table(endpoint).find((r) => r.id === params[0]);
           if (row && endpoint === 'news')
-            return json(200, { ...row, attachments: attachmentsOf(row.id) });
+            return json(200, {
+              ...row,
+              attachments: attachmentsOf(row.id),
+              videoAsset: row.videoAssetId
+                ? (db.media.find((a) => a.id === row.videoAssetId) ?? null)
+                : null,
+            });
           return row ? json(200, row) : problem(404, 'NOT_FOUND');
         },
       ],
@@ -858,6 +924,9 @@ export function contentRoutes(ctx) {
             checkBody(endpoint, body, { create: false, id: row.id }) ??
             conflict(endpoint, body, row.id);
           if (bad) return bad;
+          // safeer_api 028: one video per story (a link can't join an uploaded MP4).
+          if (endpoint === 'news' && body.videoUrl && row.videoAssetId)
+            return problem(409, 'VIDEO_CONFLICT', { field: 'videoUrl' });
           if (
             endpoint === 'news' &&
             body.slug &&
@@ -896,7 +965,7 @@ export function contentRoutes(ctx) {
               'RESOURCE_IN_USE',
               (spec.usedBy ?? []).some((u) => u[2]) ? { usages } : {},
             );
-          table(endpoint).splice(i, 1);
+          const [removedRow] = table(endpoint).splice(i, 1);
           onPrimary(endpoint, null);
           if (endpoint === 'work-areas')
             db.content['work-area-items'] = table('work-area-items').filter(
@@ -910,6 +979,7 @@ export function contentRoutes(ctx) {
             const gone = db.postAttachments.filter((r) => r.postId === params[0]);
             db.postAttachments = db.postAttachments.filter((r) => r.postId !== params[0]);
             for (const r of gone) dropOrphanAttachmentAsset(r.assetId);
+            if (removedRow.videoAssetId) dropOrphanAttachmentAsset(removedRow.videoAssetId);
           }
           return json(200, { deleted: true });
         },
