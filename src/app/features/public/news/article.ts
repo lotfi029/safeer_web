@@ -17,7 +17,7 @@ import { LocaleService } from '../../../core/i18n/locale.service';
 import { SITE_ORIGIN } from '../../../core/config/site-origin';
 import { SeoService } from '../../../core/seo/seo.service';
 import { SiteStore } from '../../../core/site/site.store';
-import { LocalDatePipe, toArabicDigits } from '../../../shared/pipes/format';
+import { FileSizePipe, LocalDatePipe, toArabicDigits } from '../../../shared/pipes/format';
 import { Breadcrumb, type BreadcrumbItem } from '../../../shared/ui/page-head/breadcrumb';
 import { Button, IconButton } from '../../../shared/ui/button/button';
 import { Icon } from '../../../shared/ui/icon/icon';
@@ -26,6 +26,7 @@ import { Image } from '../../../shared/ui/image/image';
 import { RichText } from '../../../shared/ui/rich-text/rich-text';
 import { ToastService } from '../../../shared/ui/toast/toast';
 import type { ArticleData } from './news.resolvers';
+import { coverFrame } from './cover-shape';
 
 export { articleResolver, type ArticleData } from './news.resolvers';
 
@@ -41,6 +42,7 @@ export { articleResolver, type ArticleData } from './news.resolvers';
     RouterLink,
     TranslocoPipe,
     LocalDatePipe,
+    FileSizePipe,
     PageState,
     Breadcrumb,
     Button,
@@ -76,20 +78,64 @@ export { articleResolver, type ArticleData } from './news.resolvers';
             <span class="t-caption">{{ readTime() }}</span>
           </div>
           <h1 id="article-title" class="t-h1 text-balance">{{ d.post.title }}</h1>
+          @let frame = cover();
           <app-image
             class="overflow-hidden rounded-[20px]"
-            imgClass="block w-full h-auto aspect-video object-cover"
+            [class]="frame.frameClass"
+            [attr.data-cover-shape]="frame.shape"
+            data-testid="article-cover"
+            [imgClass]="frame.imgClass"
             [asset]="d.post.coverAsset"
             [fileQuery]="d.post.previewFileQuery"
             [placeholder]="'pages.news.coverImage' | transloco"
-            [aspect]="[16, 9]"
-            sizes="(min-width: 1280px) 820px, (min-width: 1024px) 60vw, 100vw"
+            [aspect]="frame.aspect"
+            [sizes]="
+              frame.shape === 'landscape'
+                ? '(min-width: 1280px) 820px, (min-width: 1024px) 60vw, 100vw'
+                : '(min-width: 640px) 560px, 100vw'
+            "
             [priority]="true"
           />
           @if (d.post.excerpt; as x) {
             <p class="text-[19px] leading-[1.9] text-heading">{{ x }}</p>
           }
           <app-rich-text class="t-body" [html]="body()" />
+
+          @if (d.post.attachments?.length) {
+            <section
+              class="flex flex-col gap-3"
+              aria-labelledby="article-files"
+              data-testid="article-files"
+            >
+              <h2 id="article-files" class="t-h4">{{ 'pages.news.files' | transloco }}</h2>
+              <ul class="m-0 flex list-none flex-col gap-3 p-0">
+                @for (f of d.post.attachments; track f.id) {
+                  <li class="card flex flex-wrap items-center gap-4 !px-5 !py-4 sm:flex-nowrap">
+                    <span class="icon-tile size-11 shrink-0 rounded-xl">
+                      <app-icon name="file-text" [size]="21" />
+                    </span>
+                    <div class="flex min-w-0 flex-1 basis-40 flex-col gap-0.5">
+                      <p class="m-0 font-bold break-words text-heading" dir="auto">{{ f.title }}</p>
+                      <p class="t-caption m-0">PDF · {{ f.asset.sizeBytes | fileSize }}</p>
+                    </div>
+                    <a
+                      appButton
+                      variant="line"
+                      size="sm"
+                      class="shrink-0"
+                      data-testid="article-file"
+                      [href]="fileHref(f.asset.publicId)"
+                      download
+                    >
+                      <app-icon name="download" [size]="18" />
+                      {{ 'common.download' | transloco }}
+                      <span class="sr-only">{{ f.title }}</span>
+                    </a>
+                  </li>
+                }
+              </ul>
+            </section>
+          }
 
           <div class="flex flex-wrap items-center gap-3 border-t border-border pt-6">
             <span class="font-semibold text-heading">{{ 'pages.news.share' | transloco }}</span>
@@ -211,6 +257,14 @@ export class ArticlePage {
     const post = this.data().data?.post;
     return post ? withFileQuery(post.body, post.previewFileQuery) : null;
   });
+  /** 027: the cover's frame (landscape / square / portrait). */
+  protected readonly cover = computed(() => coverFrame(this.data().data?.post.coverShape));
+  /** An attachment's download link; in a preview it carries the preview query. */
+  protected fileHref(publicId: string): string {
+    const url = fileUrl(publicId);
+    const q = this.data().data?.post.previewFileQuery;
+    return q ? `${url}?${q}` : url;
+  }
   protected readonly readTime = computed(() => {
     const n = this.data().data?.post.readMinutes ?? 1;
     return n <= 1

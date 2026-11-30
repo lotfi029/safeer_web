@@ -25,7 +25,13 @@ const LATENCY_MS = 120;
 function bodyFor(body: unknown): unknown {
   if (typeof FormData !== 'undefined' && body instanceof FormData) {
     const file = body.get('file');
+    // Text parts (e.g. a news attachment's titleAr/titleEn) pass through as plain fields.
+    const fields: Record<string, string> = {};
+    body.forEach((v, k) => {
+      if (typeof v === 'string') fields[k] = v;
+    });
     return {
+      ...fields,
       docType: body.get('docType'),
       file:
         file instanceof Blob

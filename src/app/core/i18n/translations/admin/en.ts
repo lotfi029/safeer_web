@@ -277,6 +277,7 @@ export const en: AdminTranslation = {
       publishedOn: 'Publish date',
       excerpt: 'Excerpt',
       cover: 'Cover image',
+      coverShape: 'Cover shape',
       isLegacy: 'Legacy template content',
     },
     hints: {
@@ -302,6 +303,8 @@ export const en: AdminTranslation = {
         'Home hero only. Paste a YouTube link (youtube.com/watch?v=… or youtu.be/…); the video shows in place of the image. Leave empty to show the image.',
       publishedOnHint: 'Set to today when published, if left empty.',
       coverHint: 'A published story without a cover shows a stand-in image.',
+      coverShapeHint:
+        'How the photo is framed on the story page, like on social media. Cards in the news list stay landscape.',
     },
     options: {
       tone: {
@@ -316,6 +319,7 @@ export const en: AdminTranslation = {
         '302': 'Temporary (302)',
       },
       sectionGroup: { governance: 'Governance', other: 'Other' },
+      coverShape: { landscape: 'Landscape 16:9', square: 'Square 1:1', portrait: 'Portrait 4:5' },
       driver: {
         log: 'Log only (not sent)',
         smtp: 'SMTP',
@@ -442,6 +446,24 @@ export const en: AdminTranslation = {
         'The story is published without a cover, so it shows a stand-in image. Add a cover when you can.',
       slugHint:
         'Generated from the title. Changing it on a published story adds a redirect from the old link.',
+      files: {
+        title: 'Attached files (PDF)',
+        hint: 'Shown on the story page for download. They are not added to the media library.',
+        saveFirst: 'Save the story first, then attach its files.',
+        empty: 'No files attached yet.',
+        titleAr: 'File title (Arabic)',
+        titleEn: 'File title (English)',
+        file: 'PDF file',
+        limit: 'PDF only, up to 10 MB.',
+        add: 'Attach file',
+        added: 'File attached.',
+        tooBig: 'The file is larger than 10 MB.',
+        notPdf: 'Only a PDF file can be attached.',
+        rename: 'Edit title',
+        moveUp: 'Move up',
+        moveDown: 'Move down',
+        deleteConfirm: 'Remove “{{title}}” from the story? The file is deleted permanently.',
+      },
     },
   },
   media: {

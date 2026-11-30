@@ -408,6 +408,90 @@ test.describe('admin content', () => {
     await expect(page).toHaveURL(/\/en\/admin\/news$/);
   });
 
+  test('news: cover shape and PDF attachments (titled, ordered, not in the media library)', async ({
+    page,
+  }) => {
+    const cats = await content.list<{ id: string }>('news-categories');
+    const title = tagOf('Files');
+    const post = await content.create<{ id: string; slug: string }>('news', {
+      titleAr: `[${title}]`,
+      titleEn: title,
+      categoryId: cats.data[0].id,
+    });
+    try {
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await asEditor(page, '/admin/news/new');
+      await expect(page.getByTestId('news-files-save-first')).toBeVisible();
+
+      await page.goto(`/en/admin/news/${post.id}`);
+      const panel = page.getByTestId('news-attachments');
+      await expect(panel.getByTestId('news-files-empty')).toBeVisible();
+      await page.getByLabel('Cover shape').selectOption({ label: 'Portrait 4:5' });
+      await page.getByRole('button', { name: 'Save', exact: true }).click();
+      await expect(page.getByRole('status').filter({ hasText: 'Saved' }).first()).toBeVisible();
+
+      // Two PDFs; the button waits for a file and an Arabic title.
+      const add = panel.getByRole('button', { name: 'Attach file' });
+      await expect(add).toBeDisabled();
+      for (const [ar, en] of [
+        ['[التقرير]', 'Report'],
+        ['[الخطة]', ''],
+      ]) {
+        await panel.getByLabel('File title (Arabic)').fill(ar);
+        if (en) await panel.getByLabel('File title (English)').fill(en);
+        await panel.getByLabel('PDF file').setInputFiles(uniquePdf());
+        await add.click();
+        await expect(panel.getByTestId('news-file').filter({ hasText: ar })).toBeVisible();
+      }
+      await expect(panel.getByTestId('news-file')).toHaveCount(2);
+
+      // Rename the second, then move it first.
+      const second = panel.getByTestId('news-file').nth(1);
+      await second.getByRole('button', { name: 'Edit title' }).click();
+      await second.getByLabel('File title (English)').fill('Plan');
+      await second.getByRole('button', { name: 'Save' }).click();
+      await expect(second).toContainText('Plan');
+      await second.getByRole('button', { name: 'Move up' }).click();
+      await expect(panel.getByTestId('news-file').first()).toContainText('[الخطة]');
+
+      await page.getByRole('button', { name: 'Save and publish' }).click();
+      await expect(page.getByTestId('news-status')).toHaveText('Published');
+
+      // The article: a 4:5 cover frame and the files, in order, downloadable.
+      const slug = await page.getByLabel('Slug').inputValue();
+      await page.goto(`/en/news/${slug}`);
+      await expect(page.getByTestId('article-cover')).toHaveAttribute(
+        'data-cover-shape',
+        'portrait',
+      );
+      const files = page.getByTestId('article-files');
+      await expect(files.getByRole('heading', { name: 'Attached files' })).toBeVisible();
+      const links = files.getByTestId('article-file');
+      await expect(links).toHaveCount(2);
+      await expect(files.locator('li').first()).toContainText('Plan');
+      await expect(files.locator('li').nth(1)).toContainText('Report');
+      const href = (await links.first().getAttribute('href'))!;
+      expect(href).toMatch(/^\/files\/[0-9a-f-]+$/);
+      expect((await page.request.get(href)).status()).toBe(200);
+
+      // Neither file is in the media library.
+      const ids = (await links.evaluateAll((els) => els.map((e) => e.getAttribute('href')))).map(
+        (h) => h!.replace('/files/', ''),
+      );
+      const library = await content.list<{ publicId: string }>('media');
+      expect(library.data.filter((m) => ids.includes(m.publicId))).toEqual([]);
+
+      // Delete one attachment from the editor.
+      await page.goto(`/en/admin/news/${post.id}`);
+      await panel.getByTestId('news-file').first().getByRole('button', { name: 'Delete' }).click();
+      await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click();
+      await expect(panel.getByTestId('news-file')).toHaveCount(1);
+      await expect(panel.getByTestId('news-file')).toContainText('Report');
+    } finally {
+      await content.remove('news', post.id);
+    }
+  });
+
   test('news list: filters in the URL and the legacy "delete all"', async ({ page }) => {
     const cats = await content.list<{ id: string }>('news-categories');
     await content.create('news', {

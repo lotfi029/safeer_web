@@ -31,6 +31,7 @@ import { COLLECTIONS } from '../crud/collections';
 import { emptyModel, modelFromRow, pick, toBody, validate } from '../crud/crud-config';
 import { CrudFields, toFieldErrors } from '../crud/crud-fields';
 import { StaffSessionStore } from '../../../../core/auth/staff-session.store';
+import { NewsAttachments } from './news-attachments';
 
 /** safeer_api `RESERVED_POST_SLUGS` (common/validation/slug.ts: 12 words at rc1). */
 export const RESERVED_POST_SLUGS = new Set([
@@ -64,7 +65,7 @@ export function slugProblem(slug: string): 'required' | 'slug' | 'reserved' | nu
  */
 @Component({
   selector: 'app-news-editor',
-  imports: [RouterLink, TranslocoPipe, Button, Icon, AdminPageHead, CrudFields],
+  imports: [RouterLink, TranslocoPipe, Button, Icon, AdminPageHead, CrudFields, NewsAttachments],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block' },
   template: `
@@ -204,6 +205,13 @@ export function slugProblem(slug: string): 'required' | 'slug' | 'reserved' | nu
           }
         </div>
       </form>
+
+      <app-news-attachments
+        class="mt-6"
+        [postId]="post()?.id ?? null"
+        [canManage]="canManage()"
+        [canDelete]="canDelete()"
+      />
     } @else {
       <span class="skeleton block h-80" aria-hidden="true"></span>
     }

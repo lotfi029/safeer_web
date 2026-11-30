@@ -544,3 +544,82 @@ reached before, so existing users see no change.
 - `DELETE admin/cache` is `settings.delete`.
 - Role writes are audited as `entityType: "roles"`, and user updates now
   carry `permissions` in the audit row's before/after, next to `role`.
+
+## Create a user without an invitation (v1.2.0)
+
+- **New: `POST admin/users`** (`users.manage`), body
+  `{ email, name, roleId, password }` (password 8–200 characters, strict
+  body). Creates an **active** account with that password and sends **no
+  mail**; no invitation token is issued. Returns the public user (201), like
+  the invite. The owner's decision: admins may now set a staff member's first
+  password (this relaxes FR-A-09 for this route; the invite flow is
+  unchanged). The user can change it afterwards with
+  `PATCH admin/auth/password`.
+- Same rules as the invite: the role must be one the caller may assign
+  (`403 FORBIDDEN` otherwise, PERM-4 rule 3); an email already in use is
+  `409`. Audited as `create` on `users` (the password is never in the
+  response, the audit row or the logs).
+
+## Home hero: the "apply" button is gone (migration 025)
+
+- `GET /home`: the `hero` section's `primaryButtonLabel` / `primaryButtonUrl`
+  are now `null` (they read «قدّم طلب منحة» / "Apply for a scholarship" →
+  `/contact` since 021). 025 clears them only while they still carry that
+  seeded label, so a button an editor set is untouched. The frontend shows
+  the secondary button («تعرّف على الجمعية» → `/about`) alone.
+- Content only (no schema change, no GRANT). It's a migration, so release
+  with `./deploy.sh migrate <tag> && ./deploy.sh api <tag>`.
+
+## Hero video: a YouTube link on page sections (v1.3.0, migration 026)
+
+- **New field `videoUrl`** on page sections (`string | null`): admin
+  create/update (`POST`/`PATCH admin/page-sections`), the admin GET, and the
+  public `GET /home` / `GET /pages/:slug` sections.
+- Validated by `youtubeVideoUrl()` (`src/common/validation/safe-url.ts`):
+  https only, no userinfo or port, a YouTube host (`youtube.com`, `www.`,
+  `m.`, `youtu.be`, `youtube-nocookie.com`) and an 11-character id in one of
+  `/watch?v=ID`, `youtu.be/ID`, `/shorts/ID`, `/embed/ID`, `/live/ID`.
+  Anything else is `400 VALIDATION_FAILED` on `videoUrl`; `null` clears it.
+- The frontend shows it on the home hero only, in place of the image (the
+  YouTube thumbnail, then the youtube-nocookie player on click).
+- Migration 026 adds the NULL-able column `page_sections.video_url`
+  (expand-only, no GRANT). Release with
+  `./deploy.sh migrate <tag> && ./deploy.sh api <tag>`.
+
+## News: cover shape and PDF attachments (migration 027)
+
+**Cover shape**
+- New field `coverShape` on posts: `"landscape"` (default, the old fixed
+  16:9 frame), `"square"` (1:1) or `"portrait"` (4:5). Admin create/update
+  (`POST`/`PATCH admin/news`) accept it (anything else is `400`); it comes back
+  on the admin GET, the public feed (`GET news`, `GET news/featured`,
+  `GET /home` news) and the article (`GET news/:slug`).
+- Display only: uploads are never cropped. The frontend frames the article
+  cover in that shape; feed cards stay 16:9.
+
+**Attachments** (`news.view` to list, `news.manage` to add/edit/reorder,
+`news.delete` to remove)
+- `GET admin/news/:postId/attachments`: the post's PDFs, in order. The admin
+  `GET admin/news/:id` also carries them as `attachments`.
+- `POST admin/news/:postId/attachments` (multipart): `file` (a PDF, at most
+  10 MB, sniffed by magic bytes), `titleAr` (required, ≤ 191), `titleEn`
+  (optional). Returns `201` with the row and its `asset`. An image or any other
+  file is `422`; a missing file or title is `400`; at most 20 per post.
+- `PATCH admin/news/:postId/attachments/:id`: `{ titleAr?, titleEn? }`.
+- `POST admin/news/:postId/attachments/reorder`: `{ ids: [...] }`, listing
+  every attachment of the post once, in the new order.
+- `DELETE admin/news/:postId/attachments/:id`.
+- Row shape: `{ id, postId, assetId, titleAr, titleEn, sortOrder, createdAt, asset }`.
+- **`GET news/:slug`** gains `attachments: [{ id, title, asset }]` (`title`
+  collapsed per locale, falling back to Arabic; `asset` is the usual public
+  media shape with `publicId`, `mimeType`, `sizeBytes`). Download from
+  `/files/:publicId`. The file is public only while the post is published, or
+  with the post's preview token.
+- **Not in the media library:** a file uploaded here is stored with
+  `media_assets.library_hidden = 1`, left out of `GET admin/media`, and
+  deleted with its last attachment row or with its post. If the same file is
+  uploaded through the media library, the library keeps it as a normal asset.
+- Migration 027 adds `posts.cover_shape`, `media_assets.library_hidden` and
+  the table `post_attachments` (GRANT lines added to both
+  `create-app-db-user.sql` files; `./deploy.sh migrate` re-applies them).
+  Release with `./deploy.sh migrate <tag> && ./deploy.sh api <tag>`.

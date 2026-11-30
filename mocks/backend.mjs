@@ -318,9 +318,8 @@ export function createMockBackend(fixtures) {
       'GET',
       /^\/api\/v1\/news\/([^/]+)$/,
       ({ lang, params, query }) => {
-        const post = (db.fixtures.posts ?? []).find(
-          (p) => p.slug === decodeURIComponent(params[0]),
-        );
+        const slug = decodeURIComponent(params[0]);
+        const post = (db.fixtures.posts ?? []).find((p) => p.slug === slug) ?? adminPost(slug);
         if (!post || (!post.isPublished && query.get('preview') !== 'mock-preview'))
           return problem(404, 'NOT_FOUND');
         const related = (db.fixtures.posts ?? [])
@@ -336,6 +335,7 @@ export function createMockBackend(fixtures) {
               bodyEn: post.bodyEn,
               readMinutes: post.readMinutes ?? 2,
               related,
+              attachments: publicAttachments(post.id),
               ...(post.isPublished === false
                 ? { previewFileQuery: `preview=mock-preview&post=${post.id}` }
                 : {}),
@@ -599,8 +599,75 @@ export function createMockBackend(fixtures) {
       publishedOn,
       isFeatured: !!isFeatured,
       coverAsset: coverAsset ?? null,
+      // 027: the admin row's shape wins (an editor changed it), then the fixture's, then landscape.
+      coverShape: adminNews(id)?.coverShape ?? p.coverShape ?? 'landscape',
       category: category ?? null,
     };
+  }
+
+  /** 027: the admin row (mocks/admin-content.mjs) of a post, if the dashboard has one. */
+  function adminNews(id) {
+    return (db.content?.news ?? []).find((r) => r.id === id) ?? null;
+  }
+
+  /**
+   * A post created in the dashboard (mocks/admin-content.mjs), shaped like a fixture post, so the
+   * public article of a new story works on the mock as it does on the real API.
+   */
+  function adminPost(slug) {
+    const row = (db.content?.news ?? []).find((r) => r.slug === slug);
+    if (!row) return null;
+    const asset = row.coverAssetId
+      ? (db.media ?? []).find((a) => a.id === String(row.coverAssetId))
+      : null;
+    const category = (db.fixtures.newsCategories ?? []).find((c) => c.id === row.categoryId);
+    return {
+      ...row,
+      coverAsset: asset
+        ? {
+            id: asset.id,
+            publicId: asset.publicId,
+            kind: asset.kind,
+            mimeType: asset.mimeType,
+            sizeBytes: asset.sizeBytes,
+            widthPx: asset.widthPx,
+            heightPx: asset.heightPx,
+            altAr: asset.altAr,
+            altEn: asset.altEn,
+          }
+        : null,
+      category: category ?? null,
+      readMinutes: 1,
+    };
+  }
+
+  /** 027: a post's attachments as GET news/:slug serves them (titles collapse per locale). */
+  function publicAttachments(postId) {
+    return (db.postAttachments ?? [])
+      .filter((r) => r.postId === postId)
+      .sort((a, b) => a.sortOrder - b.sortOrder || Number(a.id) - Number(b.id))
+      .map((r) => {
+        const a = (db.media ?? []).find((m) => m.id === r.assetId);
+        return {
+          id: r.id,
+          titleAr: r.titleAr,
+          titleEn: r.titleEn,
+          asset: a
+            ? {
+                id: a.id,
+                publicId: a.publicId,
+                kind: a.kind,
+                mimeType: a.mimeType,
+                sizeBytes: a.sizeBytes,
+                widthPx: null,
+                heightPx: null,
+                altAr: null,
+                altEn: null,
+              }
+            : null,
+        };
+      })
+      .filter((r) => r.asset);
   }
 
   /**

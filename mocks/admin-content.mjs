@@ -231,6 +231,7 @@ export const KERNEL = {
       bodyAr: null,
       bodyEn: null,
       coverAssetId: null,
+      coverShape: 'landscape',
       publishedOn: null,
     },
   },
@@ -261,6 +262,8 @@ export function contentRoutes(ctx) {
   const seed = structuredClone(ctx.fixtures.adminContent ?? {});
   db.content ??= Object.fromEntries(Object.keys(KERNEL).map((k) => [k, seed[k] ?? []]));
   db.media ??= seed.media ?? [];
+  /** 027: PDFs attached to news posts (safeer_api post_attachments). */
+  db.postAttachments ??= [];
   const table = (endpoint) => db.content[endpoint];
   const nextId = () => String(++db.seq);
   const today = () => new Date().toISOString().slice(0, 10);
@@ -277,6 +280,21 @@ export function contentRoutes(ctx) {
         return problem(409, 'ALT_TEXT_REQUIRED', { assetId: asset.id });
     }
     return null;
+  }
+
+  /** 027: a post's attachments, in order, each with its asset (as GET admin/news/:id/attachments). */
+  function attachmentsOf(postId) {
+    return db.postAttachments
+      .filter((r) => r.postId === postId)
+      .sort((a, b) => a.sortOrder - b.sortOrder || Number(a.id) - Number(b.id))
+      .map((r) => ({ ...r, asset: db.media.find((a) => a.id === r.assetId) }));
+  }
+
+  /** 027: a news-attachment file goes with its last attachment row. */
+  function dropOrphanAttachmentAsset(assetId) {
+    if (db.postAttachments.some((r) => r.assetId === assetId)) return;
+    const i = db.media.findIndex((a) => a.id === assetId && a.libraryHidden);
+    if (i >= 0) db.media.splice(i, 1);
   }
 
   function withWarnings(endpoint, row) {
@@ -361,6 +379,13 @@ export function contentRoutes(ctx) {
         'videoUrl',
         'must be an https YouTube video link (youtube.com/watch?v=…, youtu.be/…, /shorts/…, /embed/… or /live/…)',
       );
+    }
+    if (
+      endpoint === 'news' &&
+      body?.coverShape !== undefined &&
+      !['landscape', 'square', 'portrait'].includes(body.coverShape)
+    ) {
+      return invalid('coverShape', 'Invalid enum value');
     }
     if (
       endpoint === 'doc-categories' &&
@@ -525,6 +550,121 @@ export function contentRoutes(ctx) {
       },
     ],
 
+    // ---------- news attachments (027) ----------
+    [
+      'GET',
+      /^\/api\/v1\/admin\/news\/([^/]+)\/attachments$/,
+      ({ req, params }) => {
+        const g = guard(req, 'content');
+        if (g.error) return g.error;
+        if (!table('news').some((p) => p.id === params[0])) return problem(404, 'NOT_FOUND');
+        return json(200, attachmentsOf(params[0]));
+      },
+    ],
+    [
+      'POST',
+      /^\/api\/v1\/admin\/news\/([^/]+)\/attachments\/reorder$/,
+      ({ req, params, body }) => {
+        const g = guard(req, 'content', { write: true });
+        if (g.error) return g.error;
+        if (!table('news').some((p) => p.id === params[0])) return problem(404, 'NOT_FOUND');
+        const rows = attachmentsOf(params[0]);
+        const ids = Array.isArray(body?.ids) ? body.ids.map(String) : [];
+        if (
+          ids.length !== rows.length ||
+          new Set(ids).size !== ids.length ||
+          ids.some((id) => !rows.some((r) => r.id === id))
+        )
+          return invalid('ids', 'ids must list every attachment of this post exactly once');
+        ids.forEach((id, i) => {
+          db.postAttachments.find((r) => r.id === id).sortOrder = i;
+        });
+        return json(201, attachmentsOf(params[0]));
+      },
+    ],
+    [
+      'POST',
+      /^\/api\/v1\/admin\/news\/([^/]+)\/attachments$/,
+      ({ req, params, body }) => {
+        const g = guard(req, 'content', { write: true });
+        if (g.error) return g.error;
+        if (!table('news').some((p) => p.id === params[0])) return problem(404, 'NOT_FOUND');
+        const titleAr = String(body?.titleAr ?? '').trim();
+        if (!titleAr || titleAr.length > 191) return invalid('titleAr', 'Required');
+        const file = body?.file;
+        if (!file || !file.size)
+          return invalid('file', 'A file is required — send it as the multipart field "file"');
+        if (file.type !== 'application/pdf')
+          return problem(422, 'VALIDATION_FAILED', {
+            detail: 'Only PDF files can be attached to a news post',
+          });
+        if (file.size > 10 * 1024 * 1024) return invalid('file', 'File too large');
+        const at = nowIso();
+        const assetId = nextId();
+        const asset = {
+          id: assetId,
+          publicId: `00000000-0000-4000-8000-${assetId.padStart(12, '0')}`,
+          kind: 'pdf',
+          mimeType: 'application/pdf',
+          sizeBytes: file.size,
+          originalName: file.name,
+          storageKey: `assets/mock/${assetId}`,
+          checksumSha256: assetId.padStart(64, '0'),
+          widthPx: null,
+          heightPx: null,
+          altAr: null,
+          altEn: null,
+          libraryHidden: true,
+          uploadedBy: g.staff.id,
+          createdAt: at,
+          updatedAt: at,
+        };
+        db.media.push(asset);
+        const rows = attachmentsOf(params[0]);
+        const row = {
+          id: nextId(),
+          postId: params[0],
+          assetId,
+          titleAr,
+          titleEn: String(body?.titleEn ?? '').trim() || null,
+          sortOrder: rows.length ? Math.max(...rows.map((r) => r.sortOrder)) + 1 : 0,
+          createdAt: at,
+        };
+        db.postAttachments.push(row);
+        return json(201, { ...row, asset });
+      },
+    ],
+    [
+      'PATCH',
+      /^\/api\/v1\/admin\/news\/([^/]+)\/attachments\/([^/]+)$/,
+      ({ req, params, body }) => {
+        const g = guard(req, 'content', { write: true });
+        if (g.error) return g.error;
+        const row = db.postAttachments.find((r) => r.postId === params[0] && r.id === params[1]);
+        if (!row) return problem(404, 'NOT_FOUND');
+        if (body?.titleAr !== undefined) {
+          const v = String(body.titleAr).trim();
+          if (!v || v.length > 191) return invalid('titleAr', 'Required');
+          row.titleAr = v;
+        }
+        if (body?.titleEn !== undefined) row.titleEn = String(body.titleEn ?? '').trim() || null;
+        return json(200, { ...row, asset: db.media.find((a) => a.id === row.assetId) });
+      },
+    ],
+    [
+      'DELETE',
+      /^\/api\/v1\/admin\/news\/([^/]+)\/attachments\/([^/]+)$/,
+      ({ req, params }) => {
+        const g = guard(req, 'content', { write: true });
+        if (g.error) return g.error;
+        const i = db.postAttachments.findIndex((r) => r.postId === params[0] && r.id === params[1]);
+        if (i < 0) return problem(404, 'NOT_FOUND');
+        const [row] = db.postAttachments.splice(i, 1);
+        dropOrphanAttachmentAsset(row.assetId);
+        return json(200, { deleted: true });
+      },
+    ],
+
     // ---------- media ----------
     [
       'GET',
@@ -532,9 +672,9 @@ export function contentRoutes(ctx) {
       ({ req, query }) => {
         const g = guard(req, 'content');
         if (g.error) return g.error;
-        const rows = [...db.media].sort(
-          (a, b) => b.createdAt.localeCompare(a.createdAt) || Number(b.id) - Number(a.id),
-        );
+        const rows = db.media
+          .filter((a) => !a.libraryHidden)
+          .sort((a, b) => b.createdAt.localeCompare(a.createdAt) || Number(b.id) - Number(a.id));
         const limit = Math.min(100, Math.max(1, Number(query.get('limit')) || 20));
         const page = Math.max(1, Number(query.get('page')) || 1);
         return json(200, {
@@ -701,6 +841,8 @@ export function contentRoutes(ctx) {
           const g = guard(req, spec.area);
           if (g.error) return g.error;
           const row = table(endpoint).find((r) => r.id === params[0]);
+          if (row && endpoint === 'news')
+            return json(200, { ...row, attachments: attachmentsOf(row.id) });
           return row ? json(200, row) : problem(404, 'NOT_FOUND');
         },
       ],
@@ -764,6 +906,11 @@ export function contentRoutes(ctx) {
             db.content['page-sections'] = table('page-sections').filter(
               (r) => r.pageId !== params[0],
             );
+          if (endpoint === 'news') {
+            const gone = db.postAttachments.filter((r) => r.postId === params[0]);
+            db.postAttachments = db.postAttachments.filter((r) => r.postId !== params[0]);
+            for (const r of gone) dropOrphanAttachmentAsset(r.assetId);
+          }
           return json(200, { deleted: true });
         },
       ],
