@@ -4,6 +4,7 @@ import { TranslocoPipe } from '@jsverse/transloco';
 import type { PostSummary } from '../../../core/api/models';
 import { LocaleService } from '../../../core/i18n/locale.service';
 import { LocalDatePipe } from '../../../shared/pipes/format';
+import { Icon } from '../../../shared/ui/icon/icon';
 import { Image } from '../../../shared/ui/image/image';
 
 /**
@@ -12,7 +13,7 @@ import { Image } from '../../../shared/ui/image/image';
  */
 @Component({
   selector: 'app-news-card',
-  imports: [RouterLink, TranslocoPipe, LocalDatePipe, Image],
+  imports: [RouterLink, TranslocoPipe, LocalDatePipe, Icon, Image],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'card card-flush card-hover relative flex flex-col' },
   template: `
@@ -23,6 +24,15 @@ import { Image } from '../../../shared/ui/image/image';
       sizes="(min-width: 1024px) 400px, (min-width: 768px) 50vw, 100vw"
       imgClass="block w-full h-auto aspect-video object-cover !rounded-none"
     />
+    @if (post().hasVideo) {
+      <span
+        class="pointer-events-none absolute start-3 top-3 flex size-11 items-center justify-center rounded-full bg-primary-dark/80 text-on-primary shadow-[var(--shadow-md)]"
+        data-testid="news-card-video"
+      >
+        <app-icon name="play" [size]="20" [directional]="false" class="translate-x-px" />
+        <span class="sr-only">{{ 'pages.news.hasVideo' | transloco }}</span>
+      </span>
+    }
     <div class="flex grow flex-col gap-3 p-6">
       <div class="flex flex-wrap items-center gap-3">
         @if (post().category; as c) {

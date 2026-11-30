@@ -29,6 +29,16 @@ export function uniquePdf(name = `e2e-${randomInt(1e8, 1e9)}.pdf`) {
   };
 }
 
+/** A minimal, unique MP4 (ftyp isom + an mdat) — enough for the API's magic-byte check. */
+export function uniqueMp4(name = `e2e-${randomInt(1e8, 1e9)}.mp4`) {
+  const ftyp = Buffer.from('000000186674797069736f6d0000020069736f6d69736f32', 'hex');
+  const payload = Buffer.from(`e2e-${randomInt(1e8, 1e9)}-${Date.now()}`);
+  const header = Buffer.alloc(8);
+  header.writeUInt32BE(8 + payload.length, 0);
+  header.write('mdat', 4, 'ascii');
+  return { name, mimeType: 'video/mp4', buffer: Buffer.concat([ftyp, header, payload]) };
+}
+
 /** Letters only (the API's person-name rule); a unique Latin tag. */
 export function tagOf(prefix: string): string {
   return `${prefix} ${String(randomInt(1e6, 1e7)).replace(/[0-9]/g, (d) => 'abcdefghij'[Number(d)])}`;

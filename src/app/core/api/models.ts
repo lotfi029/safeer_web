@@ -311,6 +311,8 @@ export interface PostSummary {
   coverAsset: Asset | null;
   /** Older API builds don't send it; treat a missing value as `landscape`. */
   coverShape?: CoverShape;
+  /** 028: the story has a video (YouTube link or uploaded MP4) — cards show a ▶ badge. */
+  hasVideo?: boolean;
   category: NewsCategory | null;
 }
 
@@ -328,6 +330,9 @@ export interface PostDetail extends PostSummary {
   related: PostSummary[];
   /** 027: the post's PDFs, in the editor's order. */
   attachments?: PostAttachment[];
+  /** 028: shown in place of the cover — a YouTube link or an uploaded MP4 (at most one is set). */
+  videoUrl?: string | null;
+  videoAsset?: Asset | null;
   /**
    * C41: only with a valid `?preview=` token — `preview=<token>&post=<id>`. Append it to this post's
    * `/files/…` URLs so an unpublished cover loads without a session.

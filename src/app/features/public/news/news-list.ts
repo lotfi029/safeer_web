@@ -84,15 +84,35 @@ export {
               class="card grid gap-6 !p-4 md:!p-6 lg:grid-cols-2 lg:items-center"
               aria-labelledby="news-featured-title"
             >
-              <app-image
-                class="overflow-hidden rounded-2xl"
-                imgClass="block w-full h-auto aspect-video object-cover"
-                [asset]="f.coverAsset"
-                [placeholder]="f.category?.name ?? ('pages.news.image' | transloco)"
-                [aspect]="[16, 9]"
-                sizes="(min-width: 1024px) 600px, 100vw"
-                [priority]="true"
-              />
+              <div class="relative">
+                <app-image
+                  class="overflow-hidden rounded-2xl"
+                  imgClass="block w-full h-auto aspect-video object-cover"
+                  [asset]="f.coverAsset"
+                  [placeholder]="f.category?.name ?? ('pages.news.image' | transloco)"
+                  [aspect]="[16, 9]"
+                  sizes="(min-width: 1024px) 600px, 100vw"
+                  [priority]="true"
+                />
+                @if (f.hasVideo) {
+                  <span
+                    class="pointer-events-none absolute inset-0 flex items-center justify-center"
+                    data-testid="news-featured-video"
+                  >
+                    <span
+                      class="flex size-16 items-center justify-center rounded-full bg-primary-dark/80 text-on-primary shadow-[var(--shadow-md)]"
+                    >
+                      <app-icon
+                        name="play"
+                        [size]="28"
+                        [directional]="false"
+                        class="translate-x-0.5"
+                      />
+                      <span class="sr-only">{{ 'pages.news.hasVideo' | transloco }}</span>
+                    </span>
+                  </span>
+                }
+              </div>
               <div class="flex flex-col items-start gap-4 lg:px-4">
                 <div class="flex flex-wrap items-center gap-3">
                   <span class="pill pill-solid">{{ 'pages.news.featured' | transloco }}</span>

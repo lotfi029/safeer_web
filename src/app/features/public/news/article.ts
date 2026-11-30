@@ -27,6 +27,8 @@ import { RichText } from '../../../shared/ui/rich-text/rich-text';
 import { ToastService } from '../../../shared/ui/toast/toast';
 import type { ArticleData } from './news.resolvers';
 import { coverFrame } from './cover-shape';
+import { youTubeId } from '../../../core/site/hero-media';
+import { YouTubePlayer } from '../../../shared/ui/video/youtube-player';
 
 export { articleResolver, type ArticleData } from './news.resolvers';
 
@@ -50,6 +52,7 @@ export { articleResolver, type ArticleData } from './news.resolvers';
     Icon,
     Image,
     RichText,
+    YouTubePlayer,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -79,23 +82,47 @@ export { articleResolver, type ArticleData } from './news.resolvers';
           </div>
           <h1 id="article-title" class="t-h1 text-balance">{{ d.post.title }}</h1>
           @let frame = cover();
-          <app-image
-            class="overflow-hidden rounded-[20px]"
-            [class]="frame.frameClass"
-            [attr.data-cover-shape]="frame.shape"
-            data-testid="article-cover"
-            [imgClass]="frame.imgClass"
-            [asset]="d.post.coverAsset"
-            [fileQuery]="d.post.previewFileQuery"
-            [placeholder]="'pages.news.coverImage' | transloco"
-            [aspect]="frame.aspect"
-            [sizes]="
-              frame.shape === 'landscape'
-                ? '(min-width: 1280px) 820px, (min-width: 1024px) 60vw, 100vw'
-                : '(min-width: 640px) 560px, 100vw'
-            "
-            [priority]="true"
-          />
+          @if (youTube(); as id) {
+            <app-youtube-player
+              testIdPrefix="article"
+              [videoId]="id"
+              [title]="d.post.title"
+              [playLabel]="'pages.news.playVideo' | transloco"
+              [priority]="true"
+            />
+          } @else if (d.post.videoAsset; as v) {
+            <div class="overflow-hidden rounded-[20px] bg-primary-dark" data-testid="article-video">
+              <video
+                class="block aspect-video w-full bg-primary-dark object-contain"
+                controls
+                playsinline
+                preload="metadata"
+                data-testid="article-video-player"
+                [attr.poster]="poster()"
+                [attr.aria-label]="d.post.title"
+              >
+                <source [src]="fileHref(v.publicId)" type="video/mp4" />
+              </video>
+            </div>
+          } @else {
+            <app-image
+              class="overflow-hidden rounded-[20px]"
+              [class]="frame.frameClass"
+              [attr.data-cover-shape]="frame.shape"
+              data-testid="article-cover"
+              [imgClass]="frame.imgClass"
+              [asset]="d.post.coverAsset"
+              [fileQuery]="d.post.previewFileQuery"
+              [placeholder]="'pages.news.coverImage' | transloco"
+              [aspect]="frame.aspect"
+              [sizes]="
+                frame.shape === 'landscape'
+                  ? '(min-width: 1280px) 820px, (min-width: 1024px) 60vw, 100vw'
+                  : '(min-width: 640px) 560px, 100vw'
+              "
+              [priority]="true"
+            />
+          }
           @if (d.post.excerpt; as x) {
             <p class="text-[19px] leading-[1.9] text-heading">{{ x }}</p>
           }
@@ -259,6 +286,15 @@ export class ArticlePage {
   });
   /** 027: the cover's frame (landscape / square / portrait). */
   protected readonly cover = computed(() => coverFrame(this.data().data?.post.coverShape));
+  /** 028: the story's YouTube video id (shown in place of the cover), if its link is valid. */
+  protected readonly youTube = computed(() => youTubeId(this.data().data?.post.videoUrl));
+  /** 028: an uploaded video's poster frame is the story's cover. */
+  protected readonly poster = computed(() => {
+    const post = this.data().data?.post;
+    if (!post?.coverAsset) return null;
+    const url = fileUrl(post.coverAsset.publicId, 'full');
+    return post.previewFileQuery ? `${url}?${post.previewFileQuery}` : url;
+  });
   /** An attachment's download link; in a preview it carries the preview query. */
   protected fileHref(publicId: string): string {
     const url = fileUrl(publicId);
